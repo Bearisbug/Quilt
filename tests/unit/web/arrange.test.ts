@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeArrangement, LAYOUT_GAP } from '../../../apps/web/src/canvas/arrange.ts';
+import { arrangeNoun, computeArrangement, LAYOUT_GAP } from '../../../apps/web/src/canvas/arrange.ts';
 
 const box = (id: string, x: number, y: number, width = 390, height = 844) => ({ id, x, y, width, height });
 const at = (r: NonNullable<ReturnType<typeof computeArrangement>>, id: string) => { const p = r.next.get(id)!; return [p.x, p.y]; };
@@ -37,4 +37,14 @@ test('排成一行 / 一列：顺序按当前位置，起点是外接框左上�
   assert.deepEqual([at(row, 'a'), at(row, 'b'), at(row, 'c')], [[1900, -80], [1900 + 390 + LAYOUT_GAP, -80], [1900 + 2 * (390 + LAYOUT_GAP), -80]]);
   const col = computeArrangement('vcol', sel)!;
   assert.deepEqual([at(col, 'a'), at(col, 'b'), at(col, 'c')], [[1900, -80], [1900, 844], [1900, 1768]]);
+});
+
+test('屏与组件卡混排：各按自己的宽高对齐，计数的叫法跟着选中的种类走（v1.58）', () => {
+  // 组件卡的框是预览页量到的（这里 390×64、300×120），比屏矮得多
+  const sel = [box('s', 0, 0), box('tab', 600, 300, 390, 64), box('head', 1200, -200, 300, 120)];
+  const bottom = computeArrangement('bottom', sel)!;
+  assert.deepEqual([at(bottom, 's'), at(bottom, 'tab'), at(bottom, 'head')], [[0, 0], [600, 780], [1200, 724]]);
+  const right = computeArrangement('right', sel)!;
+  assert.deepEqual([at(right, 's'), at(right, 'tab'), at(right, 'head')], [[1110, 0], [1110, 300], [1200, -200]]);
+  assert.deepEqual([arrangeNoun(3, 0), arrangeNoun(0, 2), arrangeNoun(1, 2)], ['screens', 'components', 'mixed']);
 });

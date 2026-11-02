@@ -69,7 +69,11 @@ export function assertSketchbookMessage(project: { kind: string }, body: z.infer
 
 // 作业层（createJob 的入口校验，API-CORE-006 / 010 / 034 与 MCP 建作业工具共用）：路径按作业输入点名
 export function assertSketchbookJob(project: { kind: string }, input: CreateJobInput): void {
-  if (!isSketchbook(project)) return reject([[input.kind === 'generate' && input.input.frame, 'input.frame', L('画框只对草稿本的新草稿有效', 'Frames only apply to new drafts in the Sketchbook')], [input.kind === 'generate' && input.input.refProjectId, 'input.refProjectId', L('参照项目只对草稿本的新草稿有效', 'Reference projects only apply to new drafts in the Sketchbook')]]);
+  if (!isSketchbook(project)) return reject([
+    [input.kind === 'generate' && input.input.frame, 'input.frame', L('画框只对草稿本的新草稿有效', 'Frames only apply to new drafts in the Sketchbook')],
+    [input.kind === 'generate' && input.input.refProjectId, 'input.refProjectId', L('参照项目只对草稿本的新草稿有效', 'Reference projects only apply to new drafts in the Sketchbook')],
+    [input.kind === 'export_prototype' && input.input.screenId, 'input.screenId', L('只有草稿本按单张草稿导出', 'Only the Sketchbook exports a single draft')],
+  ]);
   if (input.kind === 'generate') {
     const i = input.input;
     return reject([
@@ -93,7 +97,9 @@ export function assertSketchbookJob(project: { kind: string }, input: CreateJobI
   }
   // 草稿里只改一块（REQ-CORE-045）：本来就是单屏单版；目标屏得是这个草稿本里的草稿，由 createJob 的 assertSubtreeTarget 按项目查
   if (input.kind === 'regenerate_subtree') return;
-  reject([[true, 'kind', L('草稿本只受理新草稿（generate）、改草稿（edit_screens）与只改一块（regenerate_subtree）', 'The Sketchbook only accepts new drafts (generate), draft edits (edit_screens) and single-block edits (regenerate_subtree)')]]);
+  // 下载草稿（REQ-CORE-053）：草稿得是这个草稿本里的、已经有内容，由 createJob 的 assertTargets 按项目查
+  if (input.kind === 'export_prototype') return reject([[!input.input.screenId, 'input.screenId', L('草稿本按单张草稿导出，带上 screenId', 'The Sketchbook exports one draft at a time; pass screenId')]]);
+  reject([[true, 'kind', L('草稿本只受理新草稿（generate）、改草稿（edit_screens）、只改一块（regenerate_subtree）与下载草稿（export_prototype）', 'The Sketchbook only accepts new drafts (generate), draft edits (edit_screens), single-block edits (regenerate_subtree) and draft downloads (export_prototype)')]]);
 }
 
 // 参照项目（REQ-CORE-042 / ADR-033）：草稿有它时出稿、改稿的提示词带它的设计契约，落库按它的 prelude 拼装。

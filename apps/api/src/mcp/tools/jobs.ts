@@ -105,12 +105,12 @@ export function registerJobTools(c: ToolCtx) {
   }));
 
   server.registerTool('quilt.export_prototype', {
-    description: 'Build a single offline HTML prototype of one surface\'s screens (surfaceId, default the first; hash routing, states at their defaults, no model calls). Returns a job; when it succeeds call quilt.get_export for the download URL.',
-    inputSchema: { projectId: z.string().uuid(), surfaceId: z.string().uuid().optional() },
+    description: 'Build a single offline HTML prototype of one surface\'s screens (surfaceId, default the first; hash routing, states at their defaults, no model calls). On the Sketchbook pass screenId instead: exports that one draft\'s current version as a standalone page (component drafts centered); 409 screen-busy while the draft is still getting its first version. Returns a job; when it succeeds call quilt.get_export for the download URL.',
+    inputSchema: { projectId: z.string().uuid(), surfaceId: z.string().uuid().optional(), screenId: z.string().uuid().optional() },
   }, wrap(async (a) => {
     write();
     const project = await ownedProject(user.id, a.projectId as string);
-    return runJob(project.id, { kind: 'export_prototype', input: { surfaceId: a.surfaceId as string | undefined } });
+    return runJob(project.id, { kind: 'export_prototype', input: { surfaceId: a.surfaceId as string | undefined, screenId: a.screenId as string | undefined } });
   }));
 
   server.registerTool('quilt.get_export', {

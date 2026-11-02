@@ -4,7 +4,7 @@ import { api } from '@/lib/api';
 import type { useToast } from '@/lib/toast';
 import { tOf } from '@/i18n';
 import canvasMessages from '@/i18n/locales/canvas-parts';
-import { computeArrangement, type ArrangeKind } from './arrange';
+import { arrangeNoun, computeArrangement, type ArrangeKind } from './arrange';
 import type { UndoStep } from './undo';
 
 // 画布上一张卡（屏或组件）的位置，位置写回与撤销栈都用它
@@ -76,24 +76,20 @@ export function usePositionUndo(args: {
     toast(moved.length + movedComps.length > 1 ? t('positions.moveFailedNamed', { names: failed.join(t('positions.listSep')) }) : t('positions.moveFailed'), 'error');
     refresh();
   };
-  // 多选排列（REQ-CORE-018）：算位在 computeArrangement；只动位置变了的屏，落库走同一条 PATCH
-  const arrange = async (kind: ArrangeKind, sel: ScreenDto[]) => {
-    const r = computeArrangement(kind, sel);
+  // 多选排列（REQ-CORE-018）：算位在 computeArrangement；屏与组件卡按同一个外接框一起排（v1.58），组件卡的宽高是画布上画出来的框。
+  // 只动位置变了的，落库走 writePositions：等每条 PATCH 都有结果再决定，失败的交还服务端重取、成功的不回滚
+  const arrange = async (kind: ArrangeKind, sel: ScreenDto[], comps: (PosEntry & { width: number; height: number })[]) => {
+    const r = computeArrangement(kind, [...sel, ...comps]);
     if (!r) return;
-    const { next, label } = r;
-    const action = ARRANGE_ACTION[label];
-    const moved = sel.filter((s) => { const n = next.get(s.id)!; return n.x !== s.x || n.y !== s.y; });
-    if (!moved.length) return;
-    pushUndo(action, moved.map((s) => s.id));
-    for (const s of moved) dirtyPos.current.set(s.id, next.get(s.id)!);
-    setDetail((d) => d && { ...d, screens: d.screens.map((s) => (next.has(s.id) ? { ...s, ...next.get(s.id)! } : s)) });
-    // 等每条 PATCH 都有结果再重取：先回来的旧快照会盖掉后落地的那几条写入。
-    // 失败的屏把坐标交还服务端（口径是重取、不回滚已落库的那几屏），成功的仍归本地直到刷新里对上
-    const done = await Promise.allSettled(moved.map((s) => api.screens.patch(s.id, next.get(s.id)!)));
-    const failed = moved.filter((_, i) => done[i].status === 'rejected');
-    if (!failed.length) { toast(t(`positions.arranged.${action}`, { n: sel.length }), 'info', { action: { label: t('positions.undoAction'), run: undo } }); return; }
-    for (const s of failed) dirtyPos.current.delete(s.id);
-    toast(t('positions.arrangeFailed', { names: failed.map((s) => s.name).join(t('positions.listSep')) }), 'error');
+    const action = ARRANGE_ACTION[r.label];
+    const changed = (list: PosEntry[]) => list.flatMap((e) => { const n = r.next.get(e.id)!; return n.x !== e.x || n.y !== e.y ? [{ id: e.id, ...n }] : []; });
+    const moved = changed(sel); const movedComps = changed(comps);
+    if (!moved.length && !movedComps.length) return;
+    pushUndo(action, moved.map((e) => e.id), movedComps.map((e) => e.id));
+    const failed = await writePositions(moved, movedComps);
+    const what = t(`arrange.what.${arrangeNoun(sel.length, comps.length)}`, { count: sel.length + comps.length });
+    if (!failed.length) { toast(t(`positions.arranged.${action}`, { what }), 'info', { action: { label: t('positions.undoAction'), run: undo } }); return; }
+    toast(t('positions.arrangeFailed', { names: failed.join(t('positions.listSep')) }), 'error');
     refresh();
   };
   return { onMove, arrange };

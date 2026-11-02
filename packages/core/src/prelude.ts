@@ -34,6 +34,8 @@ export function buildPrelude(tokens: Tokens): string {
     `<script>tailwind.config={darkMode:'class',theme:{extend:{colors:{${twColors}},borderRadius:{${twRadius}},fontFamily:{sans:${JSON.stringify(font.families)}}}}}</script>`,
     ...(isDarkPalette(tokens.colors) ? [DARK_CLASS_SCRIPT] : []),
     `<style>:root{${colorVars};${radiusVars}}html,body{margin:0;min-height:100%;background:var(--color-background);color:var(--color-on-background);font-family:${font.stack};-webkit-font-smoothing:antialiased}::view-transition-old(root),::view-transition-new(root){animation-duration:220ms}</style>`,
+    // 全局样式排在 token 变量之后；Tailwind Play 的样式在运行时追加到 <head> 末尾，同权重时工具类盖过它
+    ...(tokens.globalCss ? [`<style data-quilt-global>${tokens.globalCss}</style>`] : []),
     `<script src="${VENDOR[1].url}"></script>`,
     `<script data-quilt-runtime>${RUNTIME_JS}</script>`,
   ].join('\n');

@@ -134,8 +134,8 @@ export const jobInputSchemas = {
   apply_design_system: z.object({ screenIds: z.union([z.literal('all'), z.array(z.uuid()).min(1)]) }),
   // 设计系统提炼（REQ-EDIT-003）：只产出提案（output.proposal），写入由 API-EDIT-002 在预览确认后完成
   propose_design_system: z.object({ instruction: z.string().trim().min(1).max(4000), screenId: z.uuid().optional(), runner: runnerSchema.optional() }),
-  // 端（REQ-CORE-049）：只导出这一端的屏，缺省第一端
-  export_prototype: z.object({ surfaceId: z.uuid().optional() }),
+  // 端（REQ-CORE-049）：只导出这一端的屏，缺省第一端；草稿本里改带 screenId，只导出这一张草稿（REQ-CORE-053）
+  export_prototype: z.object({ surfaceId: z.uuid().optional(), screenId: z.uuid().optional() }),
   ingest_screen: z.object({ name: z.string().trim().min(1).max(80), route: routeSchema, html: z.string().min(1), screenId: z.uuid().optional(), expectedRevisionId: z.uuid().optional() }),
   // 聊天（REQ-CORE-023 v0.45）：screenIds 是「用户此刻选中的屏」这一条上下文提示，不是目标锁——助手自己定范围
   chat: z.object({ prompt: z.string().trim().min(1).max(8000), screenIds: z.array(z.uuid()).max(20).optional(), runner: runnerSchema.optional(), imageKeys: z.array(z.string()).max(MAX_ATTACHMENTS_PER_MESSAGE).optional() }),

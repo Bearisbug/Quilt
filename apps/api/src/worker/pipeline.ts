@@ -22,14 +22,14 @@ import { sharedComponentsOf, componentCards, reflowComponent, componentInstructi
 import { surfacesOf, type SurfaceRow } from '../services/surfaces.ts';
 import { nextDraftRoute, draftReference, DRAFT_LINT_REPORT } from '../services/sketchbook.ts';
 import {
-  buildPrelude, lintScreenBody, injectQids, reconcileQids, applyEdits, parseEditBlocks, assembleDocument, extractBody, stripFences, buildPrototypeDocument, replaceSubtree, extractLinks,
+  buildPrelude, lintScreenBody, injectQids, reconcileQids, applyEdits, parseEditBlocks, assembleDocument, extractBody, stripFences, buildPrototypeDocument, buildDraftDocument, replaceSubtree, extractLinks,
   expandComponents, validateComponentHtml, classifyComponentHtml, componentSummary, componentSystemPrompt, componentUserPrompt,
   type ProjectAsset, type SketchReference,
   OVERLAY_SCREEN_NOTE, screenSystemPrompt, planSystemPrompt, planUserPrompt, planOneScreenSystemPrompt, planOneScreenUserPrompt, screenUserPrompt, editUserPrompt, editPatchUserPrompt, subtreeUserPrompt, subtreeBlocksUserPrompt, subtreeBlocksRetryNote, NEEDS_OUTER_RE, parseQuiltBlocks, type QuiltBlock, linkRepairPrompt,
   proposeDesignSystemSystemPrompt, proposeDesignSystemUserPrompt, parseConventions, REFERENCE_IMAGE_NOTE, FONT_FAMILIES, RADIUS_SCALES, MAX_CONVENTIONS,
   proposeStatesSystemPrompt, proposeStatesUserPrompt, type StatesProposalDto, type SurfaceStates, type OtherSurface, MAX_DIM_VALUES, MIN_DIM_VALUES, EVENT_MS,
   sketchSystemPrompt, SKETCH_REFERENCE_IMAGE_NOTE, draftNameFromPrompt, frameFromBody, shotSpecFor, withSurfaceStates,
-  VENDOR, inputOf, jobInputSchemas, type ModelCallPurpose, withUiLanguage, jobLocale, DEVICE_SIZE, type DeviceType, type Tokens, type ComponentRecipe, type Plan, type PlannedScreen, type LintReport, type ErrorClass, type RegistryEntry, type ReferenceScreen, type DesignProposalDto, type CreateJobInput, type JobKind, type JobInputOf, type Presentation, type DraftFrame, failureText,
+  VENDOR, inputOf, jobInputSchemas, type ModelCallPurpose, withUiLanguage, jobLocale, DEVICE_SIZE, type DeviceType, type Tokens, type ComponentRecipe, type Plan, type PlannedScreen, type LintReport, type ErrorClass, type RegistryEntry, type ReferenceScreen, type DesignProposalDto, type CreateJobInput, type JobInputOf, type Presentation, type DraftFrame, failureText, failureKind,
 } from '@quilt/core';
 
 // 导出件内联的 lucide 取仓库里与屏同版本的副本（§17 v1.06），不走外网
@@ -42,6 +42,8 @@ async function lucideJs(): Promise<string> {
 // REQ-PROTO-004：导出单文件原型（确定性，不调 LLM）
 // 端（REQ-CORE-049）：只导出这一端的屏（缺省第一端），状态维度按缺省取值（API-PROTO-002）
 async function runExportPrototype(ctx: Ctx): Promise<string> {
+  const draftId = inputOf(ctx.job, 'export_prototype').screenId;
+  if (draftId) return exportDraft(ctx, draftId);
   const screens = await db.select().from(schema.screens).where(screensOf(ctx)).orderBy(schema.screens.createdAt);
   const exportScreens: { route: string; name: string; body: string; presentation: 'push' | 'overlay' }[] = [];
   for (const s of screens) {
@@ -57,6 +59,21 @@ async function runExportPrototype(ctx: Ctx): Promise<string> {
   const key = objectKeys.exportHtml(ctx.project.id, ctx.job.id);
   await storage.put(key, html, 'text/html; charset=utf-8');
   await emitJobEvent(ctx.job.id, 'progress', { stage: 'exported', screens: exportScreens.length, bytes: Buffer.byteLength(html) });
+  return key;
+}
+
+// 下载草稿（REQ-CORE-053）：导出这张草稿的当前版，设计系统取它的参照项目、没有时取草稿本自己的；组件草稿居中放（API-PROTO-002 草稿）
+async function exportDraft(ctx: Ctx, draftId: string): Promise<string> {
+  const [draft] = await db.select().from(schema.screens).where(and(eq(schema.screens.id, draftId), eq(schema.screens.projectId, ctx.project.id)));
+  if (!draft?.currentRevisionId) throw new JobFailure('validation', 'draft not found or has no content yet');
+  const [rev] = await db.select().from(schema.screenRevisions).where(eq(schema.screenRevisions.id, draft.currentRevisionId));
+  const body = extractBody((await storage.get(rev.htmlKey)).toString('utf8'));
+  const ref = await draftReference(draft.refProjectId);
+  const [tailwindCss, lucide] = await Promise.all([extractTailwindCss(ref?.prelude ?? ctx.prelude, [body]), lucideJs()]);
+  const html = buildDraftDocument({ title: draft.name, tokens: (ref?.ds.tokens as Tokens | undefined) ?? ctx.tokens, body, tailwindCss, lucideJs: lucide, component: shotSpecFor(ctx.project, draft).rootOnly });
+  const key = objectKeys.exportHtml(ctx.project.id, ctx.job.id);
+  await storage.put(key, html, 'text/html; charset=utf-8');
+  await emitJobEvent(ctx.job.id, 'progress', { stage: 'exported', screens: 1, bytes: Buffer.byteLength(html) });
   return key;
 }
 
@@ -862,7 +879,7 @@ async function runClaimed(claimed: JobRow): Promise<void> {
     const skipped = (extraOutput.skipped as string[] | undefined) ?? [];
     const proposal = extraOutput.proposal as DesignProposalDto | StatesProposalDto | undefined;
     const content = failure
-      ? failureText(job.kind as JobKind, failure.errorClass, failure.message, screenIds.length, locale)
+      ? failureText(failureKind(job), failure.errorClass, failure.message, screenIds.length, locale)
       // 聊天回执就是助手最后一段文字；它只动手没说话时至少报出改了哪几屏
       : job.kind === 'chat' ? ((extraOutput.reply as string | undefined) || (screens.length ? tr(`已更新 ${screens.length} 屏：${names}`, `Updated ${countEn(screens.length, 'screen')}: ${names}`, locale) : tr('（助手没有回话）', '(The assistant did not reply)', locale)))
       : job.kind === 'export_prototype' ? tr('原型已导出', 'Prototype exported', locale)

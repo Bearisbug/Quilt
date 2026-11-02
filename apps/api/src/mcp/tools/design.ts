@@ -24,7 +24,7 @@ export function registerDesignTools(c: ToolCtx) {
   // 改设计系统（v0.42）：此前 MCP 只能读契约——本机 agent 按截图手写了 42 屏却没法让画布的色板对齐真机，
   // 严格契约换来的「改一次 token、全部屏跟着变」在 MCP 侧根本兑现不了。applyToScreens 顺带发一次确定性回刷（零模型调用）
   server.registerTool('quilt.update_design_system', {
-    description: 'Change this project\'s design system: seed color, font (fontFamily + fontSource google|system|url; fontUrl = an https stylesheet with @font-face when fontSource is url), radius scale, brand palette (exact hex per token key), color mode, DESIGN.md. Pass expectedVersion from quilt.get_design_contract. applyToScreens=true also re-bakes every existing screen with the new tokens (deterministic, no model calls) and returns the job.',
+    description: 'Change this project\'s design system: seed color, font (fontFamily + fontSource google|system|url; fontUrl = an https stylesheet with @font-face when fontSource is url), radius scale, brand palette (exact hex per token key), color mode, DESIGN.md. Fenced ```css global blocks in DESIGN.md are the project\'s global stylesheet: injected into every screen\'s and component preview\'s <head> (after the token variables, before Tailwind), so screens and shared components reference its classes and variables instead of carrying their own <style>. Pass expectedVersion from quilt.get_design_contract. applyToScreens=true also re-bakes every existing screen with the new tokens (deterministic, no model calls) and returns the job.',
     inputSchema: {
       projectId: z.string().uuid(),
       expectedVersion: z.number().int().min(1),

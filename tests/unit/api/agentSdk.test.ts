@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agentSdkOutput, agentSdkTurn, ProviderError } from '../../../apps/api/src/lib/llm.ts';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { agentSdkOutput, agentSdkTurn, ProviderError, withClaudeProfile } from '../../../apps/api/src/lib/llm.ts';
+import { config } from '../../../apps/api/src/config.ts';
 
 // 本机 Claude 订阅（§17 Claude Agent SDK，v0.71）：API 报错时 SDK 的 result 仍是 subtype=success，只在 is_error 上标出、
 // 错误原文放在 result 里——当成产出往下传，改组件就报「0 个根元素」、通道验证照样通过
@@ -37,4 +41,44 @@ test('agent-sdk turn: the text is every reply of the turn in order, not just the
     yield { type: 'result', subtype: 'success', is_error: true, api_error_status: null, result: msg };
   }
   await assert.rejects(agentSdkTurn(exhausted()), (e: unknown) => e instanceof ProviderError && e.message.includes('output token maximum') && !e.retryable);
+});
+
+// 本机多个 Claude 账号轮换（§17 Claude Agent SDK，v1.56）：撞额度就记到那个账号上、换下一个账号重跑；都撞过就交回最后一次的结果。
+// 假的挑账号程序有 a、b 两个账号，先给没记过撞限的
+test('claude profiles: a usage limit is reported to the picker and the call moves on to the next profile', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'quilt-picker-'));
+  const picker = path.join(dir, 'picker.sh');
+  await writeFile(picker, `#!/bin/sh
+cd "${dir}"
+if [ "$1" = exhausted ]; then echo "$2" >> out; cat > "msg-$2"; exit 0; fi
+for p in a b; do grep -qx $p out 2>/dev/null || { echo "{\\"profile\\":\\"$p\\",\\"env\\":{\\"WHO\\":\\"$p\\"}}"; exit 0; }; done
+echo '{"profile":"a","env":{"WHO":"a"}}'
+`, { mode: 0o755 });
+  const saved = config.claudeProfilePicker;
+  try {
+    config.claudeProfilePicker = picker;
+    const limitedOn = (who: string[]) => {
+      const seen: string[] = [];
+      const run = async (env: Record<string, string | undefined>) => { seen.push(env.WHO!); return { who: env.WHO!, limited: who.includes(env.WHO!) }; };
+      return { seen, call: () => withClaudeProfile({}, run, (r) => r.limited ? `You've hit your weekly limit · resets Nov 1 at 7am (${r.who})` : null) };
+    };
+
+    const one = limitedOn(['a']);
+    assert.deepEqual(await one.call(), { who: 'b', limited: false });
+    assert.deepEqual(one.seen, ['a', 'b']);
+    assert.equal(await readFile(path.join(dir, 'out'), 'utf8'), 'a\n');
+    assert.match(await readFile(path.join(dir, 'msg-a'), 'utf8'), /weekly limit .* \(a\)$/);
+
+    await rm(path.join(dir, 'out'));
+    const both = limitedOn(['a', 'b']);
+    assert.deepEqual(await both.call(), { who: 'b', limited: true });
+    assert.deepEqual(both.seen, ['a', 'b']);
+
+    // 没设挑账号的程序：用传进来的环境跑一次，撞额度也不换
+    config.claudeProfilePicker = '';
+    assert.equal(await withClaudeProfile({ WHO: 'self' }, async (env) => env.WHO, () => 'limited'), 'self');
+  } finally {
+    config.claudeProfilePicker = saved;
+    await rm(dir, { recursive: true, force: true });
+  }
 });

@@ -133,7 +133,7 @@ export async function designContract(ownerId: string, projectId: string, surface
   return {
     projectId: project.id, name: project.name, brief: project.brief, deviceType: device, viewport: DEVICE_SIZE[device],
     ...(surface ? { surfaceId: surface.id, surface: surface.name, states } : {}),
-    tokens: ds.tokens, colorClasses: COLOR_CLASS_NAMES, components: ds.components, sharedComponents, designMd: ds.designMd, version: ds.version, assets,
+    tokens: { ...(ds.tokens as Tokens), globalCss: undefined }, colorClasses: COLOR_CLASS_NAMES, components: ds.components, sharedComponents, designMd: ds.designMd, version: ds.version, assets,
     rules: [
       ...(sharedComponents.length ? [`Shared components (sharedComponents[]) are project-level fragments every screen places by reference: emit exactly the "placement" tag (empty except data-slot content) wherever that component belongs — Quilt fills in the HTML and overwrites any hand-written copy on the next write. To change how one looks everywhere, call quilt.update_component; to make a new one, quilt.create_component.`] : []),
       'REQUIRED: output ONLY the screen root element HTML — <div class="min-h-dvh flex flex-col bg-background text-on-background">…</div>, a single root, no <html>/<head>/<body> wrapper. Everything below is the default vocabulary, not a gate: deviations are recorded per screen, never rejected.',

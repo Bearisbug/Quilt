@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArrowLeft, Bot, Component, Crosshair, Download, Fullscreen, History, Layers, LayoutList, Link2, Map as MapIcon, Maximize2, MousePointerClick, NotebookPen, Palette, Plus, Search, Settings, SquareStack, Star, TextCursorInput, Trash2, Waypoints, X } from 'lucide-react';
 import { LINK_REPAIR_PROMPT, CONVENTIONS_REGENERATE_PROMPT, DEVICE_SIZE, MAX_SUBTREE_BLOCKS, failureText, missingPagePrompt, type ComponentDto, type ProjectDetailDto, type JobDto, type JobEventDto, type ScreenDto, type Tokens, type Runner, type ScreenCount, type DesignProposalDto, type StatesProposalDto } from '@quilt/core/browser';
@@ -775,6 +775,8 @@ function CanvasPage() {
 
   // ---- 端与全屏视图（REQ-CORE-049、REQ-CORE-050，PAGE-FULLVIEW）----
   const cols = useFullViewColumns();
+  // 全屏视图顶部那一行的底边（工具条底边 + 12 px）→ 外壳的 --top-row，设备台与两栏从它下面起
+  const [fvTopRow, setFvTopRow] = useState<number | null>(null);
   const screenCounts = useMemo(() => { const m: Record<string, number> = {}; for (const s of allScreens) if (s.surfaceId) m[s.surfaceId] = (m[s.surfaceId] ?? 0) + 1; return m; }, [allScreens]);
   // 画布只画这一端：连线从这一端的屏出发；共享组件卡摆这一端的屏用到的与谁都没用的
   const surfaceLinks = useMemo(() => { const ids = new Set(screens.map((s) => s.id)); return (detail?.links ?? NONE).filter((l) => ids.has(l.fromScreenId)); }, [detail?.links, screens]);
@@ -1044,7 +1046,7 @@ function CanvasPage() {
     : null;
 
   return (
-    <div className={`${fullView ? 'fullview-shell' : 'canvas-shell'} relative h-full`} style={composerDock.shellStyle} data-panel={panelBody ? 'open' : 'closed'} data-dock={composerDock.edge} data-minimap={minimapOn && !focusedId && !focusedComponentId ? 'on' : 'off'} {...(fullView ? cols.attrs : null)}>
+    <div className={`${fullView ? 'fullview-shell' : 'canvas-shell'} relative h-full`} style={fullView && fvTopRow ? { ...composerDock.shellStyle, '--top-row': `${fvTopRow}px` } as CSSProperties : composerDock.shellStyle} data-panel={panelBody ? 'open' : 'closed'} data-dock={composerDock.edge} data-minimap={minimapOn && !focusedId && !focusedComponentId ? 'on' : 'off'} {...(fullView ? cols.attrs : null)}>
       {/* 可用区探针：四边跟着浮层占位的 CSS 变量走，画布只负责测量它，避免两处各写一套数 */}
       <div ref={safeAreaRef} aria-hidden="true" data-testid="safe-area" className="pointer-events-none absolute bottom-[var(--chrome-bottom)] left-[var(--chrome-left)] right-[var(--chrome-right)] top-[var(--chrome-top)]" />
       <div ref={laneRef} aria-hidden="true" data-testid="composer-lane" className="pointer-events-none absolute bottom-0 left-[var(--lane-left)] right-[var(--side-right)] h-0" />
@@ -1077,7 +1079,7 @@ function CanvasPage() {
       <div className="absolute inset-0">
         {ready && detail && tokens && previewOrigin && surface ? fullView ? (
           <FullView key={surface.id}
-            projectName={detail.project.name} surface={surface} screens={screens} links={surfaceLinks} previewOrigin={previewOrigin} busy={busyScreens} cols={cols}
+            projectName={detail.project.name} surface={surface} screens={screens} links={surfaceLinks} previewOrigin={previewOrigin} busy={busyScreens} cols={cols} onTopRow={setFvTopRow}
             onCurrent={(s) => { setFvScreenId(s?.id ?? null); if (s) { setSelectedIds([s.id]); setSelectedComponentIds([]); } }}
             picking={fvPicking} onPicking={changeFvPicking} pickQids={fvQids} onPick={onFvPick} climbRef={fvClimbRef}
             onFillComposer={(text) => { showComposer(); setTimeout(() => composerRef.current?.fill(text), 0); }}
@@ -1125,8 +1127,12 @@ function CanvasPage() {
           />
         ) : <CanvasPending failure={failure} onRetry={retryLoad} />}
       </div>
-      {/* 多选排列条（REQ-CORE-018）：选中 ≥ 2 屏且没聚焦时出现在画布顶部中央；候选就地展开时让位。排版与键盘在 ArrangeBar，算位在 arrange.ts，落库在 positions.ts */}
-      {!fullView && selectedScreens.length >= 2 && !focusedId && !inspectArmed && !candidates && <ArrangeBar count={selectedScreens.length} yieldToPanel={!!panelBody} onArrange={(k) => void arrange(k, selectedScreens)} />}
+      {/* 多选排列条（REQ-CORE-018）：选中 ≥ 2 张卡（屏或组件卡，v1.58）且没聚焦时出现在画布顶部中央；候选就地展开时让位。排版与键盘在 ArrangeBar，算位在 arrange.ts，落库在 positions.ts。
+          组件卡的宽高只有画布知道（预览页量到的框），点下去时向画布要 */}
+      {!fullView && selectedScreens.length + selectedComponents.length >= 2 && !focusedId && !inspectArmed && !candidates && (
+        <ArrangeBar screens={selectedScreens.length} components={selectedComponents.length} yieldToPanel={!!panelBody}
+          onArrange={(k) => void arrange(k, selectedScreens, selectedComponents.flatMap((c) => { const r = canvasApi.current?.cardRect(c.id); return r ? [{ id: c.id, x: c.x, y: c.y, width: r.w, height: r.h }] : []; }))} />
+      )}
       {settingsSection && <Suspense fallback={null}><SettingsModal section={settingsSection} onSection={setSettings} onClose={() => setSettings(null)} returnTo={settingsTool} onCatalog={applyCatalog} /></Suspense>}
       <Composer
         handle={composerRef} laneRef={laneRef} jobs={chips} blockedReason={blockedReason} targets={targetScreens} totalScreens={screens.length} anchor={anchor} maxTargets={MAX_TARGETS}

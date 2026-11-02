@@ -113,6 +113,8 @@ export type CanvasApi = {
   /** 逐级选（v1.00）：发给此刻处于选择元素态的那个 iframe——Shift+↑ / Shift+↓、祖先路径的点选与悬停预览 */
   climb: (dir: 'up' | 'down') => void; pick: (qid: string) => void; peek: (qid: string | null) => void;
   reveal: (id: string) => void;
+  /** 一张卡（屏或组件）此刻画出来的世界矩形：多选排列按它取组件卡的宽高（v1.58） */
+  cardRect: (id: string) => { x: number; y: number; w: number; h: number } | null;
 };
 
 
@@ -507,7 +509,7 @@ export function CanvasView(p: CanvasProps) {
     requestAnimationFrame(() => gestures.current.get(id)?.focus({ preventScroll: true }));
   }, [p.focusedId, p.focusedComponentId, iframeRef]);
   const { resetToOwn, markDone } = frame;
-  useEffect(() => { propsRef.current.registerApi?.({ fitView, goBack, highlight, focus: focusCard, resetToOwn, createAtCenter, markDone, reveal, enter: enterByKey, climb, pick, peek }); }, [fitView, goBack, highlight, focusCard, resetToOwn, createAtCenter, markDone, reveal, enterByKey, climb, pick, peek]);
+  useEffect(() => { propsRef.current.registerApi?.({ fitView, goBack, highlight, focus: focusCard, resetToOwn, createAtCenter, markDone, reveal, enter: enterByKey, climb, pick, peek, cardRect }); }, [fitView, goBack, highlight, focusCard, resetToOwn, createAtCenter, markDone, reveal, enterByKey, climb, pick, peek, cardRect]);
   // 小地图的矩形：屏、组件、风格指南卡
   const miniRects = useMemo<MiniRect[]>(() => [
     ...p.screens.map((s) => ({ id: s.id, kind: 'screen' as const, ...pos(s), w: s.width, h: s.height })),

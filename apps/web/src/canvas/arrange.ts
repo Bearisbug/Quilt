@@ -4,9 +4,11 @@ type ArrangeLabel = '对齐' | '等距' | '排列';
 // 排成一行 / 一列的固定间距：与造屏落位（worker 的 layoutNewScreens）同一个数，一键摆出来的和生成出来的一样宽松
 export const LAYOUT_GAP = 80;
 type Box = { id: string; x: number; y: number; width: number; height: number };
+// 排列条的计数与提示怎么称呼选中的卡（v1.58）：只选屏叫「屏」、只选组件卡叫「个组件」、混选叫「项」；文案在 canvas-parts 的 arrange.what.<noun>
+export const arrangeNoun = (screens: number, components: number) => (components === 0 ? 'screens' : screens === 0 ? 'components' : 'mixed');
 
 // 多选排列（REQ-CORE-018）：对齐按选中集合的外接框算，等距保住首尾、中间按间隙均分；排成一行 / 一列按固定间距。
-// 纯函数，只算每张屏该去哪（位置没变的也在 next 里）；落库、撤销栈与失败口径在 positions.ts 的 usePositionUndo
+// 纯函数，只算每张卡（屏或组件卡）该去哪（位置没变的也在 next 里）；落库、撤销栈与失败口径在 positions.ts 的 usePositionUndo
 export function computeArrangement(kind: ArrangeKind, sel: Box[]): { next: Map<string, { x: number; y: number }>; label: ArrangeLabel } | null {
   if (sel.length < 2 || (kind.endsWith('space') && sel.length < 3)) return null;
   const minX = Math.min(...sel.map((s) => s.x)); const maxR = Math.max(...sel.map((s) => s.x + s.width));

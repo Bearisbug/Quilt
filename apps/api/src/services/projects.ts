@@ -7,7 +7,7 @@ import { archiveProject, saveArchive } from './record.ts';
 import { notifyCanvas } from '../lib/events.ts';
 import { signPreview, stableExpiry } from '../lib/signing.ts';
 import { requestLocale, sketchbookName } from '../lib/locale.ts';
-import { tokensFromSeed, newProjectDesign, shotSpecFor, L, type DeviceType, type ProjectDto, type ProjectDetailDto, type DesignSystemDto, type ScreenDto, type LinkDto, type JobDto, type JobRunner, RADIUS_SCALES, type Palette, type ColorMode, type FontSource, type Presentation, type ProjectKind, type DraftFrame, type RevisionStates } from '@quilt/core';
+import { tokensFromSeed, globalCssOf, newProjectDesign, shotSpecFor, L, type DeviceType, type ProjectDto, type ProjectDetailDto, type DesignSystemDto, type ScreenDto, type LinkDto, type JobDto, type JobRunner, RADIUS_SCALES, type Palette, type ColorMode, type FontSource, type Presentation, type ProjectKind, type DraftFrame, type RevisionStates } from '@quilt/core';
 import { insertFirstSurface, surfacesOf, surfaceDto, type SurfaceRow } from './surfaces.ts';
 
 export type ProjectRow = typeof schema.projects.$inferSelect;
@@ -31,7 +31,7 @@ export async function createProject(ownerId: string, input: { name: string; devi
     const palette = (preset?.palette as Palette | null) ?? fresh?.palette ?? null;
     const colorMode = (preset?.colorMode as ColorMode) ?? 'light';
     const tokens = preset
-      ? tokensFromSeed(seedColor, { fontFamily: preset.fontFamily, fontSource: preset.fontSource as FontSource, fontUrl: preset.fontUrl, radiusScale: preset.radiusScale as keyof typeof RADIUS_SCALES, palette: palette?.[colorMode], colorMode })
+      ? tokensFromSeed(seedColor, { fontFamily: preset.fontFamily, fontSource: preset.fontSource as FontSource, fontUrl: preset.fontUrl, radiusScale: preset.radiusScale as keyof typeof RADIUS_SCALES, palette: palette?.[colorMode], colorMode, globalCss: globalCssOf(preset.designMd) })
       : fresh!.tokens;
     const [ds] = await tx.insert(schema.designSystems).values({
       projectId: project.id, seedColor, tokens, palette, colorMode,

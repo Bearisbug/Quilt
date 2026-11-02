@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useSearchParams } from 'react-router';
-import { Crosshair, LayoutGrid, PanelLeft, PanelRight, SlidersHorizontal } from 'lucide-react';
+import { Crosshair, LayoutGrid, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, SlidersHorizontal } from 'lucide-react';
 import { DEVICE_SIZE, shadowedStateKeys, statesFillPrompt, type JobDto, type LinkDto, type ProjectDetailDto, type Runner, type ScreenDto, type StateDim, type StatesProposalDto, type SurfaceDto, type SurfaceStatesInput } from '@quilt/core/browser';
 import { api, ApiError } from '@/lib/api';
 import { useToast } from '@/lib/toast';
@@ -10,6 +10,7 @@ import { DraftVersions } from '@/sketch/DraftVersions';
 import { ScreenDirectory, directoryChain, directorySections } from '@/fullview/ScreenDirectory';
 import { DeviceStage } from '@/fullview/DeviceStage';
 import { StatePanel } from '@/fullview/StatePanel';
+import { useTopRowBar } from '@/lib/topRowBar';
 import { useT } from '@/i18n';
 import fullviewMessages from '@/i18n/locales/fullview';
 
@@ -42,7 +43,7 @@ function useMedia(query: string) {
   return on;
 }
 
-/** 两栏的开合（PAGE-FULLVIEW「三栏」「窄窗口」）：宽窗口下记在本机；窄窗口下收成抽屉，抽屉开合只管这一次。页面外壳按 attrs 让出中栏 */
+/** 两栏的开合（PAGE-FULLVIEW「三栏」「窄窗口」）：宽窗口下记在本机；窄窗口下收成抽屉，抽屉开合只管这一次。页面外壳按 attrs 给输入框让位，设备台不读 */
 export function useFullViewColumns() {
   const [dirOpen, setDirOpen] = useState(() => readOpen(DIR_KEY));
   const [statesOpen, setStatesOpen] = useState(() => readOpen(STATES_KEY));
@@ -74,6 +75,8 @@ export function FullView(p: {
   previewOrigin: string;
   busy: ReadonlySet<string>;
   cols: FullViewColumns;
+  /** 顶部那一行的底边（工具条底边 + 12 px），页面写进外壳的 --top-row 当设备台的上沿 */
+  onTopRow: (bottom: number | null) => void;
   onCurrent: (s: ScreenDto | null) => void;
   picking: boolean; onPicking: (on: boolean) => void; pickQids: string[]; onPick: (m: SelectMessage) => void;
   climbRef: RefObject<((dir: 'up' | 'down') => void) | null>;
@@ -211,14 +214,17 @@ export function FullView(p: {
 
   const { cols } = p;
   const size = DEVICE_SIZE[surface.deviceType];
+  // 工具条在顶部那一行、对着设备台居中（同草稿本的草稿工具条）；两栏浮在设备台上，开合不挪它
+  const barRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLElement>(null);
+  useTopRowBar(barRef, stageRef, p.onTopRow, null, null);
   const busyName = current && p.busy.has(current.id) ? current.name : null;
   return (
     <>
       {cols.showDir && (
-        <nav aria-label={t('dir.label')} data-side="left" data-testid="fv-dir" className="fv-col chrome">
-          <div className="flex h-11 shrink-0 items-center justify-between gap-2 pl-3.5 pr-1.5">
+        <nav id="fullview-dir" aria-label={t('dir.label')} data-side="left" data-testid="fv-dir" className="fv-col chrome slide-in-left">
+          <div className="flex h-11 shrink-0 items-center gap-2 px-3.5">
             <h2 className="type-label font-semibold text-text-primary">{t('dir.label')}</h2>
-            <IconButton size="xs" tip="bottom-end" label={t('page.hideDir')} onClick={cols.toggleDir}><PanelLeft size={16} aria-hidden="true" /></IconButton>
           </div>
           <div className="fv-body scroll-nav px-1.5">
             <ScreenDirectory chain={chain} expanded={chainOpen} onExpand={setChainOpen} sections={sections} currentId={currentId} groups={groups}
@@ -227,28 +233,31 @@ export function FullView(p: {
         </nav>
       )}
 
-      <div className="fv-toolbar">
-        <div data-testid="fv-toolbar" role="toolbar" aria-label={t('toolbar.label')} className="chrome flex min-h-10 min-w-0 max-w-full items-center gap-1 rounded-lg px-1 py-0.5">
-          {!cols.showDir && <IconButton size="xs" tip="bottom-start" label={t('page.showDir')} data-testid="fv-show-dir" onClick={cols.toggleDir}><PanelLeft size={16} aria-hidden="true" /></IconButton>}
-          {current && (
-            <span className="flex min-w-0 items-baseline gap-2 px-2" data-testid="fv-screen-name">
-              <span className="truncate type-body font-medium text-text-primary">{current.variantOf ? byId.get(current.variantOf)?.name ?? current.name : current.name}</span>
-              {current.variantName && <span className="shrink-0 type-label text-text-secondary">{current.variantName}</span>}
-              <span className="shrink-0 truncate type-caption text-text-secondary">{current.route}</span>
-            </span>
-          )}
-          {current?.currentRevisionId && (
-            <>
-              <IconButton size="xs" tip="bottom" label={p.picking ? t('toolbar.inspectOn') : t('toolbar.inspect')} hint="⌘E" active={p.picking} aria-pressed={p.picking} data-testid="fv-pick" onClick={() => p.onPicking(!p.picking)}><Crosshair size={16} aria-hidden="true" /></IconButton>
-              <DraftVersions draft={current} busy={busyName} onRestored={() => void p.refresh()} />
-            </>
-          )}
-          <IconButton size="xs" tip="bottom" label={t('toolbar.toCanvas')} hint="⌥F" data-testid="fv-to-canvas" onClick={p.onToCanvas}><LayoutGrid size={16} aria-hidden="true" /></IconButton>
-          {!cols.showStates && <IconButton size="xs" tip="bottom-end" label={cols.narrowStates ? t('toolbar.states') : t('page.showStates')} data-testid="fv-show-states" onClick={cols.toggleStates}>{cols.narrowStates ? <SlidersHorizontal size={16} aria-hidden="true" /> : <PanelRight size={16} aria-hidden="true" />}</IconButton>}
-        </div>
+      {/* 两头是两栏的开合钮，常驻、图标随开合换（同草稿本的记录栏开关）：开合时工具条的宽不变 */}
+      <div ref={barRef} data-testid="fv-toolbar" role="toolbar" aria-label={t('toolbar.label')} className="chrome absolute top-3 z-30 flex min-h-10 w-max min-w-0 items-center gap-1 rounded-lg px-1 py-0.5">
+        <IconButton size="xs" tip="bottom-start" label={cols.showDir ? t('page.hideDir') : t('page.showDir')} data-testid="fv-show-dir" aria-expanded={cols.showDir} aria-controls="fullview-dir" onClick={cols.toggleDir}>
+          {cols.showDir ? <PanelLeftClose size={16} aria-hidden="true" /> : <PanelLeftOpen size={16} aria-hidden="true" />}
+        </IconButton>
+        {current && (
+          <span className="flex min-w-0 items-baseline gap-2 px-2" data-testid="fv-screen-name">
+            <span className="truncate type-body font-medium text-text-primary">{current.variantOf ? byId.get(current.variantOf)?.name ?? current.name : current.name}</span>
+            {current.variantName && <span className="shrink-0 type-label text-text-secondary">{current.variantName}</span>}
+            <span className="shrink-0 truncate type-caption text-text-secondary">{current.route}</span>
+          </span>
+        )}
+        {current?.currentRevisionId && (
+          <>
+            <IconButton size="xs" tip="bottom" label={p.picking ? t('toolbar.inspectOn') : t('toolbar.inspect')} hint="⌘E" active={p.picking} aria-pressed={p.picking} data-testid="fv-pick" onClick={() => p.onPicking(!p.picking)}><Crosshair size={16} aria-hidden="true" /></IconButton>
+            <DraftVersions draft={current} busy={busyName} onRestored={() => void p.refresh()} />
+          </>
+        )}
+        <IconButton size="xs" tip="bottom" label={t('toolbar.toCanvas')} hint="⌥F" data-testid="fv-to-canvas" onClick={p.onToCanvas}><LayoutGrid size={16} aria-hidden="true" /></IconButton>
+        <IconButton size="xs" tip="bottom-end" label={cols.narrowStates ? t('toolbar.states') : cols.showStates ? t('page.hideStates') : t('page.showStates')} data-testid="fv-show-states" aria-expanded={cols.showStates} aria-controls="fullview-states" onClick={cols.toggleStates}>
+          {cols.narrowStates ? <SlidersHorizontal size={16} aria-hidden="true" /> : cols.showStates ? <PanelRightClose size={16} aria-hidden="true" /> : <PanelRightOpen size={16} aria-hidden="true" />}
+        </IconButton>
       </div>
 
-      <main className="fv-stage" aria-label={current?.name ?? t('page.empty')}>
+      <main ref={stageRef} className="fv-stage" aria-label={current?.name ?? t('page.empty')}>
         {!order.length ? (
           <div data-testid="fv-empty" className="fade-up flex max-w-md flex-col items-center gap-2 px-4 text-center">
             <h1 className="type-heading2 font-semibold text-text-primary [text-wrap:balance]">{t('page.empty')}</h1>
@@ -269,10 +278,9 @@ export function FullView(p: {
       </main>
 
       {cols.showStates && (
-        <aside aria-label={t('states.surface', { name: surface.name })} data-side="right" data-testid="fv-states" className="fv-col chrome">
-          <div className="flex h-11 shrink-0 items-center justify-between gap-2 pl-3.5 pr-1.5">
+        <aside id="fullview-states" aria-label={t('states.surface', { name: surface.name })} data-side="right" data-testid="fv-states" className="fv-col chrome slide-in-right">
+          <div className="flex h-11 shrink-0 items-center gap-2 px-3.5">
             <h2 className="type-label font-semibold text-text-primary">{t('toolbar.states')}</h2>
-            <IconButton size="xs" tip="bottom-end" label={t('page.hideStates')} onClick={cols.toggleStates}><PanelRight size={16} aria-hidden="true" /></IconButton>
           </div>
           <div className="fv-body scroll px-2.5">
             <StatePanel

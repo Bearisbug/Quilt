@@ -3,7 +3,7 @@ import { db, schema } from '../db/client.ts';
 import { problems } from '../lib/errors.ts';
 import { notifyCanvas } from '../lib/events.ts';
 import { storage } from '../lib/storage.ts';
-import { applyElementOps, extractBody, assembleDocument, buildPrelude, lintScreenBody, tokensFromSeed, withConventions, RADIUS_SCALES, L, type ElementOp, type Tokens, type RevisionDto, type Palette, type ColorMode, type FontSource } from '@quilt/core';
+import { applyElementOps, extractBody, assembleDocument, buildPrelude, lintScreenBody, tokensFromSeed, globalCssOf, withConventions, RADIUS_SCALES, L, type ElementOp, type Tokens, type RevisionDto, type Palette, type ColorMode, type FontSource } from '@quilt/core';
 import { ownedScreen, hasActiveJob, createRevision, deriveLinks, revisionDto } from './screens.ts';
 import { ownedProject, designSystemDto } from './projects.ts';
 import { enqueueScreenshot } from './jobs.ts';
@@ -60,8 +60,8 @@ export async function updateDesignSystem(ownerId: string, projectId: string, pat
   if (patch.colorMode === 'dark' && !palette?.dark) throw problems.validation([{ path: 'colorMode', message: L('没有暗色色板可切——先给 palette.dark', 'There is no dark palette to switch to; set palette.dark first') }]);
   // 暗色色板被这次请求撤掉时回落 light：dark 没了还留在 dark 模式，面板的亮 / 暗段控（挂在 palette.dark 上）也就消失了
   const colorMode: ColorMode = palette?.dark ? (patch.colorMode ?? (ds.colorMode as ColorMode)) : 'light';
-  const tokens = tokensFromSeed(seedColor, { fontFamily, fontSource, fontUrl, radiusScale, colorMode, palette: palette?.[colorMode] });
   const designMd = patch.conventions ? withConventions(patch.designMd ?? ds.designMd, patch.conventions) : (patch.designMd ?? ds.designMd);
+  const tokens = tokensFromSeed(seedColor, { fontFamily, fontSource, fontUrl, radiusScale, colorMode, palette: palette?.[colorMode], globalCss: globalCssOf(designMd) });
   // 条件更新才是锁（v0.77）：上面的比对与这里之间隔着好几次 await，同一版本的并发请求都能过比对
   const [updated] = await db.update(schema.designSystems)
     .set({ seedColor, tokens, palette, colorMode, designMd, version: ds.version + 1, updatedAt: new Date() })

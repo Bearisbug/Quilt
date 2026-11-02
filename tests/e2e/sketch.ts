@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import type { BrowserContext, Frame, Page } from 'playwright';
 import sharp from 'sharp';
-import { NEEDS_OUTER_REPLY, RESTYLE_PROMPT, DRAFT_PAD, SKETCH_GENERATOR_MARK, SKETCH_REFERENCE_IMAGE_NOTE, SUBTREE_BLOCKS_HEADER, draftNameFromPrompt, forkDraftName, forkBody, extractBody, buildPrelude, quiltBlock, quiltBlocks, type Tokens } from '@quilt/core';
+import { NEEDS_OUTER_REPLY, RESTYLE_PROMPT, DRAFT_PAD, DEVICE_SIZE, SKETCH_GENERATOR_MARK, SKETCH_REFERENCE_IMAGE_NOTE, SUBTREE_BLOCKS_HEADER, draftNameFromPrompt, forkDraftName, forkBody, extractBody, buildPrelude, quiltBlock, quiltBlocks, type Tokens } from '@quilt/core';
 import { launch, seed, seedJson, apiJson, assertTestApi, localFetch, pickOption, selectedValue, eventually, EVIDENCE, WEB, API } from './lib.ts';
 import { connectMcp, callTool } from './mcp-client.ts';
 import { startOpenAiStub, type StubHit } from './openai-stub.ts';
@@ -744,6 +744,37 @@ await step('TC-CORE-105', async () => {
   expect((await waitJob(j2, 60)).status === 'succeeded', '慢的那轮没改完');
   await page.getByTestId('composer-input').fill('');
   return `「${why1}」；「${why2}」`;
+});
+
+// ---------- TC-CORE-192 新草稿刚摆上看板、页面还没换过去时收起：看板保持空 ----------
+// 路由按 transition 异步提交换地址：认领新草稿的那次换地址写进地址栏之后、页面渲染之前有一段空档。人手按不准这一拍，
+// 这里包一层 history.replaceState，带 d 的地址一写进去就在下一个微任务里往输入框发 Esc
+await step('TC-CORE-192', async () => {
+  await openSketch();
+  await useStubRunner();
+  await waitStage('empty');
+  await page.evaluate(`(() => {
+    const replace = history.replaceState.bind(history);
+    history.replaceState = (state, title, url) => {
+      replace(state, title, url);
+      if (window.__tc192 || !/[?&]d=/.test(String(url))) return;
+      window.__tc192 = String(url);
+      queueMicrotask(() => document.querySelector('[data-testid="composer-input"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+    };
+  })()`);
+  const j = await sendFromComposer('一张慢慢出来的卡片');
+  await eventually(async () => expect(!!(await page.evaluate('window.__tc192 || ""')), '新草稿一直没被摆上看板'), 20000, 100);
+  const id = new URL(String(await page.evaluate('window.__tc192')), WEB).searchParams.get('d')!;
+  // 1 收起后的 1.5 s 里看板一直空着、地址里没有 d
+  const seen: string[] = [];
+  for (let i = 0; i < 15; i++) { seen.push(`${await stageState()}|${urlDraft() ?? ''}`); await sleep(100); }
+  expect(seen.every((s) => s === 'empty|'), `收起后看板又摆上了新草稿：${[...new Set(seen)].join(' → ')}`);
+  expect((await page.getByTestId('verb-line').innerText()).includes('新草稿'), '收起后动词行应写「新草稿」');
+  // 2 等它出来：只进记录栏，不摆上看板
+  expect((await waitJob(j, 60)).status === 'succeeded', '那张新草稿没出来');
+  await eventually(async () => expect((await railIds()).includes(id), '新草稿应进记录栏'), 10000);
+  expect((await stageState()) === 'empty' && urlDraft() === null, `出来之后不该摆上看板：${await stageState()} d=${urlDraft()}`);
+  return `认领时写进地址栏的是 ?d=${id.slice(0, 8)}…，当即收起；1.5 s 里看板一直空着，出来后只进记录栏`;
 });
 
 // ---------- TC-CORE-106 看板摆放：放不下等比缩小、不抢看板、删掉与已删的草稿 ----------
@@ -2352,6 +2383,209 @@ await step('TC-CORE-165', async () => {
   expect((await box.inputValue()) === '第一行\n第二行', `⑦ 光标不在最前时 ↑ 不该翻：${await box.inputValue()}`);
   await box.fill('');
   return `↑ / ↓ 按命令行的方式翻，图一起带回，Esc 与发完都回到原来的草稿；按 ${presses} 下到最早一条停住`;
+});
+
+// ---------- 下载草稿（TC-CORE-189～191，REQ-CORE-053）----------
+// 页面草稿先引外部库、再写用它的脚本：库由路由拖 400 ms 才回，那段脚本照样等到它；另带图标、站内链接与页内状态
+const LIB_URL = 'https://lib.quilt-e2e.test/count.js';
+const LIB_JS = 'window.CountLib={hello:function(){return "lib-ok"}}';
+const SITE = `<div data-frame="desktop" class="min-h-dvh bg-zinc-900 text-white p-10 space-y-4">
+<script type="application/json" data-quilt-states>{"dims":[{"key":"plan","name":"Plan","values":[{"key":"free","name":"Free"},{"key":"pro","name":"Pro"}],"default":"free"}],"events":[]}</script>
+<h1 class="text-4xl font-semibold">落地页</h1><p id="lib-out" class="text-zinc-400">等库</p><i data-lucide="star" class="w-6 h-6"></i>
+<p data-when="plan:free">免费版</p><p data-when="plan:pro">专业版</p><a href="/pricing" class="underline">价格</a>
+<script src="${LIB_URL}"></script>
+<script>document.getElementById('lib-out').textContent = window.CountLib.hello();</script>
+</div>`;
+const NAVBAR = '<nav data-frame="component" class="flex items-center justify-between h-14 px-6 bg-white text-zinc-900 shadow"><span class="font-semibold">Acme</span><span class="text-sm">登录</span></nav>';
+/** 经 MCP 把草稿的当前版换成这段正文（同 TC-CORE-114 第 4 步） */
+async function writeDraft(mcp: Awaited<ReturnType<typeof connectMcp>>, sb: string, id: string, html: string): Promise<void> {
+  const up = await callTool(mcp, 'quilt.update_screen', { projectId: sb, screenId: id, html, expectedRevisionId: (await draftOf(sb, id)).currentRevisionId! });
+  expect(!up.isError, `写草稿：${up.text.slice(0, 200)}`);
+}
+/** 等草稿本里别的作业都结束：前一条用例发出的新草稿还在出时，草稿本不收第二张（一次只出一张新草稿） */
+const quietBook = (sb: string) => eventually(async () => expect((await detail(sb)).activeJobs.length === 0, '草稿本里还有作业在跑'), 60000, 500);
+/** 经接口建这张草稿的下载作业并等它结束 */
+async function exportDraft(sb: string, id: string): Promise<JobView> {
+  const r = await post<{ job: JobView }>(`/v1/projects/${sb}/jobs`, { kind: 'export_prototype', input: { screenId: id } });
+  expect(r.status === 202, `建下载作业 ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
+  const job = await waitJob(r.body.job.id, 60);
+  expect(job.status === 'succeeded', `下载作业 ${job.status}：${JSON.stringify(job.output).slice(0, 200)}`);
+  return job;
+}
+/** 取下载件：文件名（filename*）与正文 */
+async function fetchExport(jobId: string): Promise<{ name: string; html: string }> {
+  const r = await fetch(`${API}/v1/jobs/${jobId}/export`);
+  expect(r.status === 200, `取下载件 ${r.status}`);
+  const cd = r.headers.get('content-disposition') ?? '';
+  return { name: decodeURIComponent(cd.split("filename*=UTF-8''")[1] ?? ''), html: await r.text() };
+}
+/** 在一个新的浏览器上下文里打开下载件，跑完 fn 关掉；online 时外部库按 LIB_URL 拖 400 ms 再回，别的外网请求一律断 */
+async function openExport<T>(file: string, opts: { offline?: boolean; viewport?: { width: number; height: number } }, fn: (p: Page) => Promise<T>): Promise<T> {
+  const c = await browser.newContext({ viewport: opts.viewport ?? { width: 1440, height: 900 } });
+  try {
+    if (opts.offline) await c.setOffline(true);
+    else await c.route(/^https?:/, async (r) => { if (r.request().url() !== LIB_URL) return r.abort(); await sleep(400); await r.fulfill({ contentType: 'text/javascript', body: LIB_JS }); });
+    const p = await c.newPage();
+    await p.goto(`file://${file}`);
+    return await fn(p);
+  } finally { await c.close(); }
+}
+// 组件根（框里第一个不是脚本、样式的元素）的框
+const frameRoot = (p: Page) => p.evaluate(() => {
+  let r = document.querySelector('[data-quilt-frame]')?.firstElementChild ?? null;
+  while (r && /^(SCRIPT|STYLE|LINK|META|TEMPLATE|NOSCRIPT)$/.test(r.tagName)) r = r.nextElementSibling;
+  const b = r!.getBoundingClientRect();
+  return { w: Math.round(b.width), cx: Math.round(b.left + b.width / 2), cy: Math.round(b.top + b.height / 2), vw: innerWidth, vh: innerHeight };
+});
+// 页面底色与给定颜色值算出来的颜色是否一样
+const bodyBgIs = (p: Page, color: string) => p.evaluate((c) => { const d = document.createElement('div'); d.style.background = c; document.body.append(d); const want = getComputedStyle(d).backgroundColor; d.remove(); return { got: getComputedStyle(document.body).backgroundColor, want }; }, color);
+
+await step('TC-CORE-189', async () => {
+  const sb = await sketchbook();
+  await quietBook(sb);
+  const mcp = await connectMcp();
+  cleanups.push(() => mcp.close());
+  // 前置：一张桌面页草稿「落地页」，正文是 SITE
+  const { id } = await newDraft(sb, '落地页\n[stub-frame:desktop]');
+  expect((await draftOf(sb, id)).name === '落地页', `草稿名应是「落地页」：${(await draftOf(sb, id)).name}`);
+  await writeDraft(mcp, sb, id, SITE);
+  // 1 工具条有「下载」，悬停写作用
+  await openSketch(id);
+  await waitStage('draft');
+  const btn = page.getByTestId('draft-download');
+  await btn.hover();
+  const tip = btn.locator('xpath=following-sibling::span');
+  await eventually(async () => expect((await tip.innerText()).includes('存成双击就能打开的 HTML 文件') && (await btn.getAttribute('aria-disabled')) === null, `① 悬停说明：${await tip.innerText()}`), 3000);
+  // 2 点了：chip 写「打包下载」，随后浏览器存下「落地页.html」
+  const dl = page.waitForEvent('download', { timeout: 60000 });
+  await btn.click();
+  await eventually(async () => expect((await page.getByTestId('job-chip').filter({ hasText: '打包下载' }).count()) >= 1, `② chip：${(await page.getByTestId('job-chip').allInnerTexts()).join(' | ')}`), 10000, 100);
+  const download = await dl;
+  expect(download.suggestedFilename() === '落地页.html', `② 文件名应是「落地页.html」：${download.suggestedFilename()}`);
+  const file = path.join(EVIDENCE, `run-${RUN}-draft-site.html`);
+  await download.saveAs(file);
+  const html = readFileSync(file, 'utf8');
+  expect(html.includes('data-quilt="tailwind"') && !html.includes('cdn.tailwindcss.com') && !html.includes('<template') && new RegExp(`<script[^>]* src="${LIB_URL}"></script>`).test(html), '② 文件应内联 Tailwind、不带模板、原样留着外部库');
+  // 3 打开：外部库到了之后那段脚本照常执行；图标、样式、页内状态取缺省；站内链接点了不跳走
+  const online = await openExport(file, {}, async (p) => {
+    await eventually(async () => expect((await p.locator('#lib-out').innerText()) === 'lib-ok', `③ 脚本没等到外部库：${await p.locator('#lib-out').innerText()}`), 5000, 100);
+    const bg = await p.locator('[data-frame]').evaluate((el) => getComputedStyle(el).backgroundColor);
+    const icons = await p.locator('svg.lucide-star').count();
+    const free = await p.getByText('免费版').isVisible(); const pro = await p.getByText('专业版').isVisible();
+    expect(bg === 'rgb(24, 24, 27)' && icons === 1 && free && !pro, `③ 样式 ${bg}、图标 ${icons}、状态 免费版 ${free} 专业版 ${pro}`);
+    const before = p.url();
+    await p.getByText('价格').click();
+    await sleep(300);
+    expect(p.url() === before, `③ 站内链接不该跳走：${p.url()}`);
+    return bg;
+  });
+  // 4 断网打开：样式与图标照常
+  const offline = await openExport(file, { offline: true }, async (p) => {
+    const bg = await p.locator('[data-frame]').evaluate((el) => getComputedStyle(el).backgroundColor);
+    const icons = await p.locator('svg.lucide-star').count();
+    expect(bg === 'rgb(24, 24, 27)' && icons === 1, `④ 断网时样式 ${bg}、图标 ${icons}`);
+    return `${bg}、${icons} 个图标`;
+  });
+  return `下载「${download.suggestedFilename()}」${Math.round(html.length / 1024)} KB；在线 ${online}、脚本等到库；断网 ${offline}`;
+});
+
+await step('TC-CORE-190', async () => {
+  const sb = await sketchbook();
+  await quietBook(sb);
+  const mcp = await connectMcp();
+  cleanups.push(() => mcp.close());
+  // 前置：一张组件草稿「播放器控制条」（360 px 宽）
+  const { id } = await newDraft(sb, '播放器控制条\n[stub-frame:component]');
+  await writeDraft(mcp, sb, id, PLAYER(false));
+  const sbBg = (await detail(sb)).designSystem.tokens.colors.background;
+  const save = async (name: string, jobId: string) => { const got = await fetchExport(jobId); const file = path.join(EVIDENCE, `run-${RUN}-${name}.html`); await writeFile(file, got.html); return { ...got, file }; };
+  // 1 下载后在 1440×900 里打开：控制条居中、宽 360，四周是草稿本的背景色
+  const a = await save('draft-player', (await exportDraft(sb, id)).id);
+  expect(a.name === '播放器控制条.html', `① 文件名：${a.name}`);
+  const wide = await openExport(a.file, {}, async (p) => {
+    const r = await frameRoot(p); const bg = await bodyBgIs(p, sbBg);
+    expect(r.w === 360 && Math.abs(r.cx - r.vw / 2) <= 1 && Math.abs(r.cy - r.vh / 2) <= 1 && bg.got === bg.want, `① 根 ${JSON.stringify(r)}，底色 ${bg.got}（应 ${bg.want}）`);
+    await p.screenshot({ path: path.join(EVIDENCE, `run-${RUN}-draft-player.png`) });
+    return r;
+  });
+  // 2 窗口 800 宽：仍居中、宽度不变
+  const narrowBox = await openExport(a.file, { viewport: { width: 800, height: 900 } }, async (p) => {
+    const r = await frameRoot(p);
+    expect(r.w === 360 && Math.abs(r.cx - 400) <= 1, `② 800 宽时根 ${JSON.stringify(r)}`);
+    return r;
+  });
+  // 3 横跨整行的组件（导航条）与看板的排版宽同宽、居中
+  await writeDraft(mcp, sb, id, NAVBAR);
+  const b = await save('draft-navbar', (await exportDraft(sb, id)).id);
+  const lane = DEVICE_SIZE.desktop.w - 2 * DRAFT_PAD;
+  const nav = await openExport(b.file, {}, async (p) => {
+    const r = await frameRoot(p);
+    expect(r.w === lane && Math.abs(r.cx - 720) <= 1, `③ 导航条应 ${lane} 宽、居中：${JSON.stringify(r)}`);
+    return r;
+  });
+  // 4 设了参照项目：底色取参照项目的背景色
+  const P = seedProject('DlRef', 'desktop', 1);
+  const ds = (await detail(P.projectId)).designSystem;
+  const put = await apiJson(`/v1/projects/${P.projectId}/design-system`, { method: 'PUT', body: JSON.stringify({ palette: { light: { background: '#F4F1EA' } }, expectedVersion: ds.version }) });
+  const patch = await apiJson(`/v1/screens/${id}`, { method: 'PATCH', body: JSON.stringify({ refProjectId: P.projectId }) });
+  expect(put.status === 200 && patch.status === 200, `前置：改参照项目的背景色 ${put.status}、设参照 ${patch.status}`);
+  const c = await save('draft-navbar-ref', (await exportDraft(sb, id)).id);
+  const refBg = await openExport(c.file, {}, async (p) => { const bg = await bodyBgIs(p, '#F4F1EA'); expect(bg.got === bg.want, `④ 底色 ${bg.got}，应是参照项目的 ${bg.want}`); return bg.got; });
+  return `控制条 1440 宽时中心 (${wide.cx}, ${wide.cy})、800 宽时 ${narrowBox.cx}；导航条 ${nav.w} 宽；参照项目底色 ${refBg}`;
+});
+
+await step('TC-CORE-191', async () => {
+  const sb = await sketchbook();
+  await quietBook(sb);
+  const mcp = await connectMcp();
+  cleanups.push(() => mcp.close());
+  const P = seedProject('DlErr', 'mobile', 1);
+  const { id } = await newDraft(sb, '记账卡片\n[stub-frame:component]');
+  // 1 草稿本里不带 screenId、普通项目带 screenId：400，点名 input.screenId
+  const noId = await post<Problem>(`/v1/projects/${sb}/jobs`, { kind: 'export_prototype', input: {} });
+  const inApp = await post<Problem>(`/v1/projects/${P.projectId}/jobs`, { kind: 'export_prototype', input: { screenId: P.screens[0].id } });
+  expect(noId.status === 400 && paths(noId.body).includes('input.screenId') && inApp.status === 400 && paths(inApp.body).includes('input.screenId'), `① 应 400 并点名 input.screenId：${noId.status} ${paths(noId.body)}；${inApp.status} ${paths(inApp.body)}`);
+  // 2 不存在的、别的项目里的屏：404
+  const fake = await post<Problem>(`/v1/projects/${sb}/jobs`, { kind: 'export_prototype', input: { screenId: FAKE } });
+  const other = await post<Problem>(`/v1/projects/${sb}/jobs`, { kind: 'export_prototype', input: { screenId: P.screens[0].id } });
+  expect(fake.status === 404 && other.status === 404 && other.body.type === '/errors/not-found', `② 应 404：${fake.status} ${other.status}`);
+  // 3 还在出第一版的草稿：按钮不可用、悬停写原因；接口与 MCP 都 409 screen-busy
+  const before = (await detail(sb)).screens.map((x) => x.id);
+  const slow = await post<{ job: JobView }>(`/v1/projects/${sb}/messages`, { content: '一张慢草稿\n[stub-hold:6000]', runner: STUB });
+  expect(slow.status === 202, `前置：出新草稿 ${slow.status}`);
+  const pending = await plannedDraft(sb, before);
+  await openSketch(pending);
+  const btn = page.getByTestId('draft-download');
+  await btn.hover();
+  await eventually(async () => expect((await btn.getAttribute('aria-disabled')) === 'true' && (await btn.locator('xpath=following-sibling::span').innerText()).includes('还在出第一版'), `③ 按钮应不可用并写原因：${await btn.getAttribute('aria-disabled')} ${await btn.locator('xpath=following-sibling::span').innerText()}`), 5000);
+  const busyRest = await post<Problem>(`/v1/projects/${sb}/jobs`, { kind: 'export_prototype', input: { screenId: pending } });
+  const busyMcp = await callTool(mcp, 'quilt.export_prototype', { projectId: sb, screenId: pending });
+  expect(busyRest.status === 409 && busyRest.body.type === '/errors/screen-busy' && busyMcp.isError && (busyMcp.json as Problem).type === '/errors/screen-busy', `③ 应 409 screen-busy：${busyRest.status} ${busyRest.body.type}；MCP ${busyMcp.text.slice(0, 160)}`);
+  await waitJob(slow.body.job.id, 60);
+  // 4 MCP 取一张有内容的草稿：建作业、get_export 给下载地址，下到的是这张草稿
+  const made = await callTool(mcp, 'quilt.export_prototype', { projectId: sb, screenId: id });
+  expect(!made.isError, `④ MCP 建下载作业：${made.text.slice(0, 200)}`);
+  const job = await waitJob((made.json as { id: string }).id, 60);
+  const got = await callTool(mcp, 'quilt.get_export', { jobId: job.id });
+  const dl = got.json as { url: string; bytes: number };
+  const buf = Buffer.from(await (await localFetch(dl.url)).arrayBuffer()); const body = buf.toString('utf8');
+  expect(job.status === 'succeeded' && !got.isError && buf.byteLength === dl.bytes && body.includes('data-quilt-frame') && body.includes('<title>记账卡片</title>'), `④ get_export：${got.text.slice(0, 160)}，正文 ${body.length} 字节`);
+  // 5 草稿正在改时照样能下，下的是改之前的当前版
+  const edit = await post<{ job: JobView }>(`/v1/projects/${sb}/messages`, { content: '加一行备注\n[stub-hold:4000]', targetScreenIds: [id], runner: STUB });
+  expect(edit.status === 202, `前置：改草稿 ${edit.status}`);
+  const cur = (await draftOf(sb, id)).currentRevisionId;
+  const during = await exportDraft(sb, id);
+  const stillRunning = (await jobsOf(sb)).some((j) => j.id === edit.body.job.id && (j.status === 'queued' || j.status === 'running'));
+  expect(stillRunning && (await draftOf(sb, id)).currentRevisionId === cur, '⑤ 下载作业应在改稿跑着时就完成、不等改稿');
+  await waitJob(edit.body.job.id, 60);
+  // 6 文件名取下载那一刻的草稿名；草稿被删后用草稿本的名字
+  expect((await apiJson(`/v1/screens/${id}`, { method: 'PATCH', body: JSON.stringify({ name: '记账/卡片' }) })).status === 200, '前置：改名');
+  const renamed = (await fetchExport(during.id)).name;
+  expect((await apiJson(`/v1/screens/${id}`, { method: 'DELETE' })).status === 204, '前置：删草稿');
+  const gone = (await fetchExport(during.id)).name;
+  const bookName = (await detail(sb)).project.name;
+  expect(renamed === '记账_卡片.html' && gone === `${bookName}.html`, `⑥ 改名后 ${renamed}（应「记账_卡片.html」），删后 ${gone}（应「${bookName}.html」）`);
+  return `400 ×2、404 ×2；第一版没出时按钮不可用、接口与 MCP 409；MCP 下到 ${dl.bytes} 字节；改稿中照样能下；文件名 ${renamed} → ${gone}`;
 });
 
 await browser.close();

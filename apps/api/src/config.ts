@@ -48,6 +48,8 @@ export const config = {
   geminiVertex: env('GEMINI_VERTEX', '') === '1',
   gcpProject: env('GOOGLE_CLOUD_PROJECT', ''),
   gcpLocation: env('GOOGLE_CLOUD_LOCATION', 'global'),
+  // 本机多个 Claude 账号轮换（§17 Claude Agent SDK，v1.56）：挑账号的程序，留空 = 用 API 进程自己的登录态
+  claudeProfilePicker: process.env.QUILT_CLAUDE_PROFILE_PICKER ?? '',
   model: env('QUILT_MODEL', 'claude-sonnet-5'),
   modelInitial: env('QUILT_MODEL_INITIAL', 'claude-sonnet-5'),
   // 本机 agent（REQ-AGENT-003 v0.34）：Claude Code 会话登记处，投递按这里的记录找会话的 inbox socket。QUILT_CLAUDE_SESSIONS_DIR 只给测试桩用

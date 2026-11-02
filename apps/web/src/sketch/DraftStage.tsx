@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { Crosshair, FolderInput, Minimize2, Trash2 } from 'lucide-react';
+import { Crosshair, Download, FolderInput, Minimize2, Trash2 } from 'lucide-react';
 import { DEVICE_SIZE, DRAFT_PAD, isPreviewMessage, type DraftFrame, type DraftFrameChoice, type ParentToPreview, type ProjectDetailDto, type ScreenDto } from '@quilt/core/browser';
 import { markPalette, useResolvedMode } from '@/lib/theme';
 import { recordPreview } from '@/lib/recorder';
 import { frameSide } from '@/lib/frameZoom';
+import { useTopRowBar } from '@/lib/topRowBar';
 import type { SelectMessage } from '@/canvas/frameMessages';
 import { cn, IconButton } from '@/ui/ui';
 import { ChoiceGroup } from '@/sketch/ChoiceGroup';
@@ -25,8 +26,6 @@ type Size = { w: number; h: number };
 const PAGE_FRAMES = ['mobile', 'desktop'] as const;
 // 空看板的三条示例：组件、手机页、桌面页各一条，点了填进输入框（文案在 stage.examples.<键>）
 const EXAMPLES = ['player', 'ledger', 'pricing'] as const;
-// 顶部那一行里工具条与两头（切换器 chip、记录栏开关）的间距，也是工具条底边到看板上沿的间隙
-const TOP_GAP = 12;
 // 组件画框（API-CORE-016 草稿）：第一次上报前 iframe 按桌面视口渲染，与截图同一个视口（shotSpecFor）；之后视口就是量到的根元素框
 const COMPONENT_VIEW = DEVICE_SIZE.desktop;
 // 组件画框的视口 = 根元素的框 + 四周各 DRAFT_PAD 的透明边（预览文档的 body 内边距）：根的阴影、外发光不被视口裁掉
@@ -65,6 +64,9 @@ type StageProps = {
   onFrame: (frame: DraftFrame) => void;
   onRestored: () => void;
   onCopy: () => void;
+  /** 下载（REQ-CORE-053）：建这张草稿的导出作业；正在打包时的说明写在 downloading */
+  onDownload: () => void;
+  downloading: string | null;
   onDelete: () => void;
   onCollapse: () => void;
   /** 焦点在草稿里时按的 Esc（运行时转发）：先去胶囊、再收起，优先级由页面定 */
@@ -97,40 +99,8 @@ export function DraftStage(p: StageProps) {
   const ref = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const draftId = p.draft?.id;
-  // 工具条落位：夹在项目切换器与右上角的记录栏开关之间，对着看板居中（记录栏浮在看板上、开合不挪它），放不下就贴向一头、
-  // 再放不下才折行（与输入框横向落点同一个 clamp）；实际底边报给页面当看板的上沿。看板、工具条、切换器（断线提示出现时变宽）任一变了尺寸都重摆。
-  // 直接写这个元素的 left / max-width：它们只由这里定，不进 React 的 style
-  const onTopRow = p.onTopRow;
-  useLayoutEffect(() => {
-    const bar = barRef.current; const stage = ref.current;
-    if (!bar || !stage) { onTopRow(null); return; }
-    const head = document.querySelector('[data-testid="project-switcher"]')?.closest('header') ?? null;
-    const place = () => {
-      const shell = stage.offsetParent?.getBoundingClientRect();
-      if (!shell) return;
-      // 窄屏：切换器与开合钮之间只剩两百来像素，折行会折成好几行把看板压没——单独占顶部那一行下面一整行，不折行，放不下的在条里横着滚（styles.css .draft-toolbar）
-      if (matchMedia('(max-width: 48rem)').matches) {
-        bar.style.top = `${(head ? head.getBoundingClientRect().bottom - shell.top : 0) + TOP_GAP}px`;
-        bar.style.left = `${TOP_GAP}px`;
-        bar.style.maxWidth = `${Math.max(0, shell.width - 2 * TOP_GAP)}px`;
-        onTopRow(bar.offsetTop + bar.offsetHeight + TOP_GAP);
-        return;
-      }
-      bar.style.top = '';
-      const toggle = document.querySelector('[data-testid="rail-toggle"]')?.getBoundingClientRect();
-      const lo = (head ? head.getBoundingClientRect().right - shell.left : 0) + TOP_GAP;
-      const hi = (toggle ? toggle.left - shell.left : shell.width) - TOP_GAP;
-      bar.style.maxWidth = `${Math.max(0, hi - lo)}px`;
-      const w = bar.offsetWidth;
-      const center = stage.offsetLeft + stage.offsetWidth / 2;
-      bar.style.left = `${Math.max(lo, Math.min(center - w / 2, hi - w))}px`;
-      onTopRow(bar.offsetTop + bar.offsetHeight + TOP_GAP);
-    };
-    place();
-    const ro = new ResizeObserver(place);
-    for (const el of [bar, stage, head]) if (el) ro.observe(el);
-    return () => ro.disconnect();
-  }, [draftId, onTopRow]);
+  // 工具条落位见 useTopRowBar：右头是右上角的记录栏开关（记录栏浮在看板上、开合不挪它）
+  useTopRowBar(barRef, ref, p.onTopRow, '[data-testid="rail-toggle"]', draftId);
   // 协作显示（v1.32）：看板上的指针按画框的位置与缩放（画框上的 data-scale）换回草稿的原始尺寸坐标，框外的看板上同样算
   const onStagePointer = (e: React.PointerEvent) => {
     const frame = ref.current?.querySelector<HTMLElement>('.draft-frame');
@@ -180,8 +150,8 @@ export function DraftStage(p: StageProps) {
 }
 
 // 草稿工具条（顶部那一行的 chrome）：名字（点了就地改名）与「来自」、画框（页面草稿在手机页 / 桌面页之间二选一）、参照、「选元素」开关、版本、
-// 写回项目（这条里唯一铺填充底的按钮）、删除、收起
-function DraftToolbar({ draft, busy, progress, onRename, onFrame, onRestored, onCopy, onDelete, onCollapse, refs, onRef, picking, onPicking, barRef }: StageProps & { draft: ScreenDto; barRef: RefObject<HTMLDivElement | null> }) {
+// 写回项目（这条里唯一铺填充底的按钮）、下载、删除、收起
+function DraftToolbar({ draft, busy, progress, onRename, onFrame, onRestored, onCopy, onDownload, downloading, onDelete, onCollapse, refs, onRef, picking, onPicking, barRef }: StageProps & { draft: ScreenDto; barRef: RefObject<HTMLDivElement | null> }) {
   const t = useT(sketchMessages);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
@@ -237,6 +207,7 @@ function DraftToolbar({ draft, busy, progress, onRename, onFrame, onRestored, on
         {/* 窄屏只留图标（文字留给读屏），工具条折成两行而不是三行 */}
         <FolderInput size={14} aria-hidden="true" /><span className="max-sm:sr-only">{t('toolbar.copy')}</span>
       </button>
+      <IconButton size="xs" tip="bottom" label={t('toolbar.download.label')} desc={t('toolbar.download.desc')} data-testid="draft-download" unavailable={!landed ? t('toolbar.download.generating') : downloading ?? false} onClick={onDownload}><Download size={14} aria-hidden="true" /></IconButton>
       <IconButton size="xs" tip="bottom" label={t('toolbar.remove.label')} desc={t('toolbar.remove.desc')} data-testid="draft-delete" unavailable={busy ? t('toolbar.remove.busy', { reason: busy }) : false} onClick={onDelete}><Trash2 size={14} aria-hidden="true" /></IconButton>
       <IconButton size="xs" tip="bottom-end" label={t('toolbar.collapse.label')} hint="Esc" desc={t('toolbar.collapse.desc')} data-testid="draft-collapse" onClick={onCollapse}><Minimize2 size={14} aria-hidden="true" /></IconButton>
     </div>

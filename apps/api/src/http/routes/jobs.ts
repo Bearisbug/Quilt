@@ -45,9 +45,9 @@ jobRoutes.post('/v1/jobs/:jobId/candidates/adopt', async (c) => {
   return c.json({ adopted, skipped });
 });
 
-// 「<项目名> - Prototype.html」：文件系统不收的字符换成 _；中文名靠 filename*（RFC 6266），filename 是 ASCII 兜底
-function exportDisposition(projectName: string) {
-  const name = `${projectName.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_')} - Prototype.html`;
+// 「<项目名> - Prototype.html」或「<草稿名>.html」：文件系统不收的字符换成 _；中文名靠 filename*（RFC 6266），filename 是 ASCII 兜底
+function exportDisposition(fileName: string) {
+  const name = fileName.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_');
   const encoded = encodeURIComponent(name).replace(/['()]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`);
   return `attachment; filename="${name.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encoded}`;
 }
@@ -61,13 +61,15 @@ jobRoutes.get('/v1/jobs/:jobId/export', async (c) => {
   if (c.req.query('inline') === '1') return c.redirect(await storage.signedUrl(key), 302);
   const project = await ownedProject(user.id, job.projectId);
   // 项目有两端以上时文件名带端名（REQ-CORE-049）：取下载那一刻的名字，端已被删就只用项目名
-  const surfaceId = (job.input as { surfaceId?: string }).surfaceId;
+  const { surfaceId, screenId } = job.input as { surfaceId?: string; screenId?: string };
   const surfaces = project.kind === 'app' ? await surfacesOf(project.id) : [];
   const surface = surfaces.length > 1 ? surfaces.find((s) => s.id === surfaceId) : undefined;
+  // 草稿（REQ-CORE-053）同样取下载那一刻的草稿名，草稿已被删就用草稿本的名字
+  const [draft] = screenId ? await db.select({ name: schema.screens.name }).from(schema.screens).where(eq(schema.screens.id, screenId)) : [];
   // 导出产物超过 24 小时由 storage.gc 清掉（§17 v1.03）
   const body = await storage.get(key).catch(() => { throw new Problem(404, '/errors/not-found', L('资源不存在', 'Not found'), { detail: L('导出文件已清理（超过 24 小时），重新导出一次', 'The export file was cleaned up (older than 24 hours); export again') }); });
   c.header('Content-Type', 'text/html; charset=utf-8');
-  c.header('Content-Disposition', exportDisposition(surface ? `${project.name} · ${surface.name}` : project.name));
+  c.header('Content-Disposition', exportDisposition(screenId ? `${draft?.name ?? project.name}.html` : `${surface ? `${project.name} · ${surface.name}` : project.name} - Prototype.html`));
   c.header('Cache-Control', 'private, no-store');
   return c.body(new Uint8Array(body));
 });

@@ -90,6 +90,13 @@ async function assertTargets(projectId: string, input: CreateJobInput) {
     const [base] = await db.select({ variantOf: schema.screens.variantOf }).from(schema.screens).where(and(eq(schema.screens.id, input.input.variantOf), eq(schema.screens.projectId, projectId)));
     if (!base || base.variantOf) throw problems.unprocessable([{ path: 'variantOf', message: L('变体只能从本项目的默认屏出', 'State variants can only be made from a default screen in this project') }]);
   }
+  // 下载草稿（REQ-CORE-053）：草稿得在这个草稿本里，还在出第一版（没有当前版）的不导出。不锁屏，草稿正在改时也能下当前这一版
+  if (input.kind === 'export_prototype' && input.input.screenId) {
+    const [draft] = await db.select({ currentRevisionId: schema.screens.currentRevisionId }).from(schema.screens).where(and(eq(schema.screens.id, input.input.screenId), eq(schema.screens.projectId, projectId)));
+    if (!draft) throw problems.notFound();
+    if (!draft.currentRevisionId) throw new Problem(409, '/errors/screen-busy', L('这张草稿还在出第一版，出完再下载', 'This draft is still getting its first version; download it once that is done'));
+    return;
+  }
   // 端（REQ-CORE-049）：普通项目的造屏、导出与建议状态都落在一端——变体随默认屏、懒生成没指定端时随来源屏，其余缺省第一端；
   // 定下来写回 input.surfaceId，worker 只认它。草稿本没有端（assertSketchbookJob 已拒带端的输入）
   if (input.kind === 'generate' || input.kind === 'export_prototype' || input.kind === 'propose_states') {

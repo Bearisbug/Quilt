@@ -259,6 +259,8 @@ body { background: var(--semantic-color-surface-canvas); color: var(--semantic-c
 
 @keyframes slide-in-right { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
 .slide-in-right { animation: slide-in-right var(--semantic-motion-duration-base) var(--semantic-motion-easing-standard); }
+@keyframes slide-in-left { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+.slide-in-left { animation: slide-in-left var(--semantic-motion-duration-base) var(--semantic-motion-easing-standard); }
 /* 工具提示只淡入：它靠 -translate-y-1/2 对齐按钮，位移类动画会覆盖掉这个 transform */
 @keyframes tip-in { from { opacity: 0; } to { opacity: 1; } }
 .tip-in { animation: tip-in var(--semantic-motion-duration-fast) var(--semantic-motion-easing-standard); }
@@ -465,7 +467,7 @@ textarea { scrollbar-width: thin; scrollbar-color: var(--semantic-color-border-s
 @media (prefers-reduced-motion: reduce) {
   .card, .comp, .comp .live-dot, .fade-up, .card .skeleton, .card .skeleton::before, .card .skeleton .sk-dot, .comp iframe, .comp .skeleton, .comp .skeleton::before { transition: none; animation: none; }
   .composer-dock, .composer { transition: none; }
-  .slide-in-right { animation: fade-up var(--semantic-motion-duration-fast) var(--semantic-motion-easing-standard); }
+  :is(.slide-in-right, .slide-in-left) { animation: fade-up var(--semantic-motion-duration-fast) var(--semantic-motion-easing-standard); }
   /* 少而柔：换词与菜单只保留淡入，去掉位移、缩放与模糊 */
   .phrase-in, .menu[data-state="open"] { animation: tip-in var(--semantic-motion-duration-fast) var(--semantic-motion-easing-standard); }
   .menu[data-state="closed"] { animation: none; }
@@ -508,8 +510,9 @@ textarea { scrollbar-width: thin; scrollbar-color: var(--semantic-color-border-s
 .variant-chip { pointer-events: auto; border: 0; border-radius: var(--semantic-radius-pill); background: transparent; color: var(--semantic-color-text-secondary); font-size: var(--semantic-typography-caption-font-size); font-weight: var(--primitive-font-weight-medium); padding: 3px 10px; cursor: pointer; }
 .variant-chip[aria-pressed="true"] { background: var(--semantic-color-surface-raised); color: var(--semantic-color-text-primary); box-shadow: var(--semantic-elevation-raised); }
 
-/* 全屏视图（PAGE-FULLVIEW，REQ-CORE-050）：左栏屏目录 240 px、右栏状态栏 280 px，各自可收起；中栏是设备台，输入框缺省停在中栏底边正中。
-   宽度不到 1100 px 时右栏收成抽屉、不占中栏的宽，不到 48rem 时左栏也收成抽屉。输入框读同名的 --composer-left / --side-right，停在左右边时贴着两栏的内侧 */
+/* 全屏视图（PAGE-FULLVIEW，REQ-CORE-050）：布局同草稿本（v1.60）——顶部那一行里是项目切换器与工具条，下面整块是设备台；
+   左栏屏目录 240 px、右栏状态栏 280 px，各自可收起，浮在设备台上，开合不改设备台与工具条。宽度不到 1100 px 时右栏收成抽屉，不到 48rem 时左栏也收成抽屉。
+   --fv-left / --fv-right 是开着的栏占的宽，只给输入框让位用：输入框读同名的 --composer-left / --side-right，停在左右边时贴着两栏的内侧 */
 .fullview-shell {
   --fv-dir-w: 15rem;
   --fv-states-w: 17.5rem;
@@ -521,11 +524,13 @@ textarea { scrollbar-width: thin; scrollbar-color: var(--semantic-color-border-s
   --lane-left: var(--composer-left);
   --chrome-left: var(--side-left);
   --chrome-right: var(--side-right);
-  --chrome-top: 3.5rem;
+  /* 顶部那一行：工具条在里面，--top-row 是它的实际底边 + 12 px 间隙，由页面量了写进来（同草稿本，窄屏时工具条单占下面一行） */
+  --chrome-top: max(3.5rem, var(--top-row, 0px));
   --chrome-bottom: 11.5rem;  /* 首帧默认值，输入框量到实际高度后由页面用内联变量覆盖 */
-  --seg-left-top: 3.5rem;
+  /* 输入框侧停的可用段：顶部那一行以下到底边，不压工具条 */
+  --seg-left-top: var(--chrome-top);
   --seg-left-bottom: 1rem;
-  --seg-right-top: 3.5rem;
+  --seg-right-top: var(--chrome-top);
   --seg-right-bottom: 1rem;
   background-color: var(--semantic-color-surface-canvas);
 }
@@ -537,16 +542,17 @@ textarea { scrollbar-width: thin; scrollbar-color: var(--semantic-color-border-s
 .fullview-shell[data-dock="left"] { --chrome-left: calc(var(--fv-left) + var(--dock-span, 0px) + 1rem); }
 .fullview-shell[data-dock="right"] { --chrome-right: calc(var(--fv-right) + var(--dock-span, 0px) + 1rem); }
 .fullview-shell :is(.composer-dock[data-dock="left"], .composer-seg[data-side="left"]) { left: var(--fv-left); }
-/* 两栏：高度有界、各自滚动（RESP-017）；抽屉形态压在中栏上 */
+/* 两栏：高度有界、各自滚动（RESP-017）；从顶部那一行下面起，浮在设备台上（v1.60，同草稿本的记录栏），抽屉形态同样 */
 .fv-col { position: absolute; top: var(--chrome-top); bottom: 0.75rem; z-index: 20; display: flex; flex-direction: column; overflow: hidden; border-radius: var(--semantic-radius-lg); }
 .fv-col[data-side="left"] { left: 0.75rem; width: var(--fv-dir-w); }
 .fv-col[data-side="right"] { right: 0.75rem; width: var(--fv-states-w); }
 .fv-col > .fv-body { min-height: 0; flex: 1; }
-/* 设备台：中栏里工具条以下、输入框以上；屏放到能放下的最大、最大 1:1，放不下用 zoom 等比缩小（同草稿本看板） */
-.fv-stage { position: absolute; left: var(--chrome-left); right: var(--chrome-right); top: calc(var(--chrome-top) + 3rem); bottom: var(--chrome-bottom); display: flex; align-items: center; justify-content: center; }
-/* 工具栏的提示气泡朝下弹，压在中栏的设备上：工具栏叠在中栏之上、两侧栏之下 */
-.fv-toolbar { position: absolute; left: var(--chrome-left); right: var(--chrome-right); top: var(--chrome-top); z-index: 10; display: flex; justify-content: center; pointer-events: none; }
-.fv-toolbar > * { pointer-events: auto; }
+/* 抽屉形态时输入框横跨到这一侧：底边停在输入框上方，与设备台同读 --chrome-bottom（输入框量出的高度，v1.54） */
+@media (max-width: 68.75rem) { .fv-col[data-side="right"] { bottom: var(--chrome-bottom); } }
+@media (max-width: 48rem) { .fv-col[data-side="left"] { bottom: var(--chrome-bottom); } }
+/* 设备台：顶部那一行以下的整块区域，四周留 12 px（同草稿本看板）；屏在里面居中，放到能放下的最大、最大 1:1，放不下用 zoom 等比缩小。
+   两栏与输入框都浮在设备上：开合两栏、输入框停在哪、收没收起都不改设备台，所以不读跟着它们变的 --fv-*、--chrome-left / right / bottom */
+.fv-stage { position: absolute; left: 0.75rem; right: 0.75rem; top: var(--chrome-top); bottom: 0.75rem; display: flex; align-items: center; justify-content: center; }
 
 /* 小地图（REQ-CORE-024 v0.61）：顶栏下方左侧，左缘与项目切换器 chip 对齐（12 px）；canvas 绘制（Minimap.tsx），颜色取本元素上的 tokens 变量，切外观时重读 */
 .minimap { position: absolute; left: 0.75rem; top: 4rem; z-index: 20; border-radius: var(--semantic-radius-lg); cursor: crosshair; touch-action: none; }

@@ -3,12 +3,17 @@ import { L, type Locale, type Localized } from './i18n.ts';
 
 // 作业失败的对用户文案（DESIGN §14 v0.74）：失败的作业 chip 上写它（v1.17 起作业失败不再弹提示条）。开头按作业种类说什么失败了，
 // 原因按失败类别说为什么，最后给下一步。供应商原始报文与英文内部原因不进文案，留在作业 output.message。
-// 中英两版逐句对应（REQ-CORE-046），英文版的下一步在拼句时补首字母大写
-const WHAT: Record<JobKind, Localized> = {
+// 中英两版逐句对应（REQ-CORE-046），英文版的下一步在拼句时补首字母大写。
+// 草稿本里带 screenId 的导出是下载草稿（REQ-CORE-053），入口是草稿工具条的「下载」，文案单列一种
+export type FailureKind = JobKind | 'export_draft';
+export const failureKind = (job: { kind: string; input: unknown }): FailureKind =>
+  job.kind === 'export_prototype' && (job.input as { screenId?: string } | null)?.screenId ? 'export_draft' : job.kind as JobKind;
+const WHAT: Record<FailureKind, Localized> = {
   generate: L('造屏失败', 'Generation failed'), edit_screens: L('改屏失败', 'Edit failed'), edit_component: L('改组件失败', 'Component edit failed'),
   regenerate_subtree: L('重做这一块失败', 'Regenerating this block failed'), apply_design_system: L('回刷失败', 'Re-apply failed'),
   propose_design_system: L('提炼约定失败', 'Distilling conventions failed'), export_prototype: L('导出失败', 'Export failed'),
   ingest_screen: L('写入失败', 'Write failed'), chat: L('回答失败', 'Reply failed'), propose_states: L('建议状态失败', 'Suggesting states failed'),
+  export_draft: L('下载失败', 'Download failed'),
 };
 const NEEDS_OUTER = /^needs outer element\.?$/i;
 // 流水线里的英文内部原因（pipeline.ts 的 JobFailure）
@@ -71,16 +76,17 @@ function zhReasonEn(msg: string): string | null {
 // 「模型不可用：…」「投递失败：…」后半句是下层的原因：认得就接上，认不得只说前半句
 const detail = (inner: string): string => { const r = CJK.test(inner) ? zhReasonEn(inner.trim()) : null; return r ? `: ${r}` : ''; };
 // 下一步：能原样重试的四类（API-CORE-034）写「点「重试」」——失败的作业 chip 上有这个按钮；其余几类没有重试，写它们各自再发一次的入口
-const AGAIN: Partial<Record<JobKind, Localized>> = {
+const AGAIN: Partial<Record<FailureKind, Localized>> = {
   regenerate_subtree: L('在检查器里再点一次「重生成这块」', 'click “Regenerate block” in the Inspector again'),
   apply_design_system: L('到设计系统面板再回刷一次', 're-apply from the design system panel again'),
   propose_design_system: L('到设计系统面板再发一次', 'send it again from the design system panel'),
   export_prototype: L('再点一次工具栏的「导出原型」', 'click “Export prototype” in the toolbar again'),
+  export_draft: L('再点一次草稿工具条的「下载」', 'click “Download” on the draft toolbar again'),
   ingest_screen: L('让本机会话再写一次', 'have the local session write it again'),
 };
 
 // locale：按哪种界面语言写（REQ-CORE-046），缺省中文
-export function failureText(kind: JobKind | null | undefined, errorClass?: ErrorClass | string | null, message?: string | null, kept = 0, locale: Locale = 'zh'): string {
+export function failureText(kind: FailureKind | null | undefined, errorClass?: ErrorClass | string | null, message?: string | null, kept = 0, locale: Locale = 'zh'): string {
   const en = locale === 'en';
   const t = (zh: string, english: string) => (en ? english : zh);
   const msg = (message ?? '').trim();

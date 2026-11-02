@@ -2,10 +2,17 @@
 
 `docs/DESIGN.md` 与 `docs/TEST.md` 的变更记录只留最近几版，更早的按原文搬到这里，格式与来源表一致、内容不改。当前状态以两份文档正文为准，本文件只回答「某条规则是哪一版、为什么定下来的」。
 
-## DESIGN.md 变更记录（v1.13–v1.48）
+## DESIGN.md 变更记录（v1.13–v1.55）
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
+| 2026-10-28 | v1.55 | REQ-CORE-053、FLOW-SKETCH-DOWNLOAD、API-PROTO-002、API-CORE-010、API-AGENT-002、PAGE-SKETCH | 草稿本里能把当前这张草稿下载成单文件 HTML，双击就能打开，组件草稿居中放在页面上；MCP 也能取 | 功能 |
+| 2026-10-28 | v1.54 | FLOW-FULLVIEW、PAGE-FULLVIEW | 窄窗口里屏目录与状态的抽屉底边停在输入框上方，不再被输入框盖住一截 | 缺陷修复 |
+| 2026-10-27 | v1.53 | FLOW-FULLVIEW、PAGE-FULLVIEW | 屏目录把从入口点得到的屏收成可展开的一条，点不到的按分组单列，每项只写屏名 | 界面 |
+| 2026-10-27 | v1.52 | REQ-CORE-049、REQ-CORE-050、REQ-CORE-051、REQ-CORE-052、FLOW-SURFACE、FLOW-FULLVIEW、FLOW-STATES、FLOW-SKETCH-MOVE、FLOW-SKETCH、INV-CORE-008、INV-CORE-009、INV-CORE-010、INV-CORE-011、INV-CORE-012、ENT-Surface、API-CORE-016、API-CORE-031、API-CORE-047、API-CORE-048、API-CORE-054、API-CORE-055、API-AGENT-002、API-AGENT-010、ADR-040、ADR-041、ADR-042、PAGE-FULLVIEW、PAGE-CANVAS、PAGE-SKETCH | 项目下分端，加全屏视图与端上的状态维度，草稿能一次搬进项目；设计稿已确认 | 功能 |
+| 2026-10-26 | v1.51 | API-CORE-047、API-AGENT-002、FLOW-SKETCH-COPY、PAGE-SKETCH | 单屏 HTML 取消 256 KB 上限：模型生成、MCP 写屏、分块上传、草稿写回都不再按大小拒绝 | 功能 |
+| 2026-10-26 | v1.50 | REQ-EDIT-002、API-CORE-006、FLOW-SKETCH-REFINE | 只改选中的几块时不许用脚本挪元素、不改外面一层；非动外面不可时作业失败，提示按 Shift+↑ 选到外层 | 功能 |
+| 2026-10-26 | v1.49 | ADR-002 | 截图用的浏览器闲置 5 分钟就关掉，下一张截图再起，不拍截图时不占内存 | 功能 |
 | 2026-10-25 | v1.48 | PAGE-SKETCH | 草稿本里选元素的胶囊只写元素的标签名与文字，不带草稿名（输入框本来就对着这张草稿） | 界面 |
 | 2026-10-25 | v1.47 | PAGE-CANVAS、PAGE-SKETCH、ADR-003 | 输入框变窄后按新宽重量高度、空着时只占一行，不再冒出滚动条；页面自带滚动条样式时草稿与屏里照样不显示滚动条 | 缺陷修复 |
 | 2026-10-25 | v1.46 | PAGE-CANVAS、PAGE-SKETCH | 输入框里按 ↑ / ↓ 翻这个项目里发过的话，参考图一起带回，翻过最近一条回到原来的草稿 | 功能 |
@@ -161,6 +168,13 @@
 
 | 日期 | 改动 | 作者 |
 | --- | --- | --- |
+| 2026-10-31 | 设计文档 v1.56（本机多个 Claude 账号，「本机 Claude 订阅」通道与聊天撞额度换账号）：新增 `TC-CORE-188`（第 1 步是 `tests/unit/api/agentSdk.test.ts` 的单测，第 2 步要一个正撞着额度的真实账号） | @bug |
+| 2026-10-31 | 设计文档 v1.55（草稿本里把当前这张草稿下载成单文件 HTML，MCP 也能取）：新增 `TC-CORE-189`～`191`（在 `tests/e2e/sketch.ts`，打开下载件时外部库由 Playwright 路由给） | @bug |
+| 2026-10-28 | 设计文档 v1.54（窄窗口里屏目录与状态的抽屉停在输入框上方）：新增源自缺陷用例 `TC-CORE-187`（在 `tests/e2e/surfaces.ts`） | @bug |
+| 2026-10-27 | 设计文档 v1.53（全屏视图的屏目录把从入口屏点得到的屏收成一条，点不到的按分组单列）：新增 `TC-CORE-186`（在 `tests/e2e/surfaces.ts`）；`TC-CORE-172` 前置加一屏没串上的回收站，第 2～4 步改成看那一条（只写入口屏名，各项一行不写路由）、展开后点设置；`TC-CORE-173` 前置加没串上的标签与回收站，第 4 步改用回收站移分组、未分组那一节放标签，第 5 步写明跳到同一节（收成一条的那些屏）的下一屏；本节开头补「随手记」4 屏收成一条 | @bug |
+| 2026-10-27 | 设计文档 v1.52（项目下分端、全屏视图、端上的状态维度、草稿搬进项目）：新增「CORE · 端、全屏视图与状态」`TC-CORE-168`～`185`（在 `tests/e2e/surfaces.ts`，`e2e:surfaces`），其中 `168`、`172`、`177`、`182` 是 `FLOW-SURFACE`、`FLOW-FULLVIEW`、`FLOW-STATES`、`FLOW-SKETCH-MOVE` 的走查；`TC-AGENT-011` 第 1 步工具数 53 → 57；§3 补 stub 模型的三种新回复（建议状态、在已有的 app 里加一屏、按维度补写）；§5 加这一套，全量轮脚本补上 `collab` 与 `surfaces`；`TC-CORE-149` 第 4 步查项目清单带端，新增第 7 步删端留归档，标题补 `API-CORE-054`。`TC-CORE-023` 第 2 步改在顶栏最后一枚 chip（视图切换）右侧取点。另：`TC-CORE-036` 第 8 步注明第 6 步那条的「任务完成」chip 不算在在跑的 chip 里，脚本改成只数在跑的 | @bug |
+| 2026-10-26 | 设计文档 v1.51（单屏 HTML 取消 256 KB 上限）：新增 `TC-CORE-167`（在 `tests/e2e/core/backend.ts`，`LLM_DRIVER=stub` 的模型认 `[stub-pad:<字节数>]`）；`TC-CORE-116` 第 5 步改成很长的草稿照常写回、S 多一版，标题去掉「超限」；`TC-AGENT-011` 第 7c 步改成直接写 300 KB 与分块写 272,000 字符都照常建屏，这一行从 `TC-CORE-035` 挪回 `TC-AGENT-011`（它由 `tests/e2e/mcp.ts` 执行） | @bug |
+| 2026-10-26 | 设计文档 v1.49（截图浏览器闲置 5 分钟关掉、下一张再起）、v1.50（只改选中的几块时要动外面一层就不改，作业失败、提示按 Shift+↑ 选到外层）：新增 `TC-CORE-166`（在 `tests/e2e/core/backend.ts`，API 认测试变量 `QUILT_SCREENSHOT_IDLE_MS`）、`TC-EDIT-044`（在 `tests/e2e/sketch.ts`，草稿本的桩与 `LLM_DRIVER=stub` 的模型认 `[stub-needs-outer]`） | @bug |
 | 2026-10-25 | 设计文档 v1.48（草稿本里选元素的胶囊不带草稿名）：`TC-CORE-122` 第 1 步的胶囊文案改成「以标签名 `p` 开头、不带草稿名」 | @bug |
 | 2026-10-25 | 设计文档 v1.44 的溢出提示由标签条两侧的小箭头改为边缘渐隐：`TC-CORE-163` 第 1～3 步改核标签条的渐隐量（`--fade-start` / `--fade-end`），第 1 步加「只选一屏时两侧不渐隐」；回归策略里 `check-tokens --lint` 的判据放过这一处渐隐遮罩 | @bug |
 | 2026-10-25 | 设计文档 v1.44～v1.47（目标标签排成一行横向滚动；输入框拖边改宽；↑ / ↓ 翻发过的话；输入框变窄不再冒出滚动条、草稿自带滚动条样式也不显示滚动条）：新增 `TC-CORE-163`、`TC-CORE-164`（在 `tests/e2e/canvas.ts`）、`TC-CORE-165` 与源自缺陷用例 `TC-CORE-161`、`TC-CORE-162`（在 `tests/e2e/sketch.ts`，草稿桩加「自带滚动条」一句）；`TC-EDIT-041` 第 2 步加「两枚胶囊在同一行」 | @bug |
@@ -293,3 +307,4 @@
 | 2026-09-10 | §3 环境按 M1 实现修正并冷启动实测通过（端口 3100/3101、`docker compose` Postgres、fs 对象存储、outbox 邮件、`.env` 来源、curl 需 `--resolve`）；无用例增改；AI 执行脚本 `tests/e2e/core.ts`（RUN=轮次、ONLY=用例子集）与 `tests/e2e/core-stub.ts`（TC-CORE-006） | @bug |
 | 2026-10-06 | `TC-CORE-084` 第 2、3 步（RUN-231～233 之后）：耗时不再设门槛、改看输出 token；加界面语言不漂移一项；两版候选直接对比时的门槛与说明经 `judge.workflow.js` 的 args 传入 | @bug |
 | 2026-10-25 | RUN-321 之后：`TC-CORE-163` 第 1 步动词行改成只核开头（生成通道是本机会话时后面接「· 交给本机会话」），第 3 步改成点掉再加回第 8 屏（标签按屏的先后排）；`TC-CORE-165` 的「停在最早一条」从第 2 步挪到新的第 6 步，按接口里最早一条用户消息核对（套件里别的用例也在草稿本里发过话），原第 6 步改为第 7 步；`tests/e2e/lib.ts` 的 `apiJson` 发请求前先让事件循环转一圈 | @bug |
+| 2026-10-25 | 设计文档未改（v1.28 起已写明 `Shift+↑` 只移动最后点中的那块，草稿本里按着 `Shift` 点中后紧接着按时没做到）：新增源自缺陷用例 `TC-EDIT-043`（在 `tests/e2e/sketch.ts`） | @bug |

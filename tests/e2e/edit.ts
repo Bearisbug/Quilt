@@ -1902,5 +1902,93 @@ await step('TC-EDIT-042', async () => {
   return '多选两块出列表、两处选中框、没有直改；× 回单选；Shift+↑ 只移最后点中的那块；一次重生成两块、第 3 项原样；退出聚焦清空；MCP 带 3 个 qids 成功';
 });
 
+// TC-EDIT-045 DESIGN.md 的 css global 块（v1.57）：进组件卡预览、回刷后的屏、MCP 新屏与导出件；设计契约的 tokens 不带它；面板里只有这个块变了也问「回刷所有屏？」
+await step('TC-EDIT-045', async () => {
+  const r = seedJson<{ projectId: string; screens: { id: string }[] }>('seed:project', '--name', 'GlobalCss', '--device', 'mobile', '--screens', '1', '--no-shot');
+  const pid = r.projectId; const sid = r.screens[0].id;
+  const S = softly();
+  const { connectMcp, callTool } = await import('./mcp-client.ts');
+  const mcp = await connectMcp();
+  const GLOBAL_MARK = '<style data-quilt-global>';
+  const sorted = async (h: string) => ({ global: h.indexOf(GLOBAL_MARK), root: h.indexOf(':root{'), tailwind: h.indexOf('<style data-quilt="tailwind">') });
+  try {
+    const comp = await callTool(mcp, 'quilt.create_component', { projectId: pid, name: 'Swatch', html: '<svg width="40" height="40"><rect width="40" height="40" fill="var(--qg-fill)"/></svg>' });
+    expect(!comp.isError, `建组件失败：${comp.text.slice(0, 200)}`);
+    // 2 PUT 带两块 css global
+    const ds0 = (await detail(pid)).designSystem as Detail['designSystem'] & { designMd: string };
+    const block = (body: string) => `\n\n\`\`\`css global\n${body}\n\`\`\`\n`;
+    const md1 = `${ds0.designMd}${block('body{--qg-fill:#123456}')}${block('.qg-x{content:"</style>"}')}`;
+    const put = await apiJson<{ designSystem: { tokens: { globalCss?: string } } }>(`/v1/projects/${pid}/design-system`, { method: 'PUT', body: JSON.stringify({ designMd: md1, expectedVersion: ds0.version }) });
+    await S.check(() => expect(put.status === 200, `② PUT 返回 ${put.status}`));
+    const gcss = put.body.designSystem?.tokens?.globalCss;
+    await S.check(() => expect(typeof gcss === 'string' && gcss.includes('body{--qg-fill:#123456}') && gcss.includes('.qg-x{content:"<\\/style>"}') && gcss.indexOf('#123456') < gcss.indexOf('.qg-x') && !gcss.includes('</style'), `② tokens.globalCss 应是两条规则按顺序拼接、第二条写成 <\\/style>：${JSON.stringify(gcss)}`));
+    // 3 组件卡预览：head 里一个 <style data-quilt-global>，rect 计算 fill 是 rgb(18, 52, 86)
+    const compUrl = ((await detail(pid)) as unknown as { components: { name: string; previewUrl: string }[] }).components.find((c) => c.name === 'Swatch')!.previewUrl;
+    const pv = await browser.newPage({ viewport: { width: 800, height: 600 } });
+    try {
+      await pv.goto(compUrl);
+      await pv.locator('rect').waitFor({ state: 'attached', timeout: 15000 });
+      const n = await pv.locator('head style[data-quilt-global]').count();
+      const fill = await pv.locator('rect').evaluate((el) => getComputedStyle(el).fill);
+      await S.check(() => expect(n === 1 && fill === 'rgb(18, 52, 86)', `③ 预览 head 应有一个 style[data-quilt-global]、rect fill 应是 rgb(18, 52, 86)：${n} 个，fill ${fill}`));
+    } finally { await pv.close(); }
+    // 4 设计契约：tokens 不带 globalCss，designMd 带这一块
+    const contract = await callTool(mcp, 'quilt.get_design_contract', { projectId: pid });
+    const cj = contract.json as { tokens: Record<string, unknown>; designMd: string };
+    await S.check(() => expect(!('globalCss' in cj.tokens) && cj.designMd.includes('```css global') && cj.designMd.includes('#123456'), `④ 契约 tokens 不该有 globalCss、designMd 该有这一块：tokens 键 ${'globalCss' in cj.tokens}，designMd ${cj.designMd.includes('```css global')}`));
+    // 5 回刷前的修订不含，回刷后含且与第 2 步一致
+    const rev0 = (await detail(pid)).screens[0].currentRevisionId;
+    const before = (await revisionHtml(sid, rev0)).html;
+    await S.check(() => expect(!before.includes('data-quilt-global'), '⑤ 回刷前的修订不该含 data-quilt-global'));
+    const job = await apiJson<{ job: { id: string } }>(`/v1/projects/${pid}/jobs`, { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ kind: 'apply_design_system', input: { screenIds: 'all' } }) });
+    const done = await waitJob(job.body.job.id, 120);
+    await S.check(() => expect(done.status === 'succeeded', `⑤ 回刷作业 ${done.status}`));
+    const rev1 = (await detail(pid)).screens[0].currentRevisionId;
+    const after = (await revisionHtml(sid, rev1)).html;
+    await S.check(() => expect(rev1 !== rev0 && after.includes(GLOBAL_MARK) && after.includes(gcss ?? '\0'), `⑤ 回刷后的新修订应含与第 2 步一致的全局样式：换版 ${rev1 !== rev0}，含标记 ${after.includes('data-quilt-global')}`));
+    // 6 MCP 新屏第一版含它
+    const ns = await callTool(mcp, 'quilt.create_screen', { projectId: pid, name: 'Fresh', route: '/fresh', html: '<div class="p-4"><h1>Fresh</h1></div>' });
+    expect(!ns.isError, `⑥ 建屏失败：${ns.text.slice(0, 200)}`);
+    const nsid = (ns.json as { screenId: string }).screenId;
+    const nrev = (await apiJson<{ items: { id: string }[] }>(`/v1/screens/${nsid}/revisions`)).body.items.at(-1)!.id;
+    const nh = (await revisionHtml(nsid, nrev)).html;
+    await S.check(() => expect(nh.includes(GLOBAL_MARK), '⑥ 新屏第一版 head 应含 style[data-quilt-global]'));
+    // 7 / 8 面板：块外一句不问回刷；块里的值变了才问
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto(`${WEB}/p/${pid}`);
+    await page.locator('[data-testid="screen-card"]').first().waitFor({ timeout: 15000 });
+    await page.keyboard.press('Alt+d');
+    const md = page.locator('#ds-md');
+    await md.waitFor({ timeout: 5000 });
+    const v0 = (await detail(pid)).designSystem.version;
+    await md.fill(`块外加的一句\n${await md.inputValue()}`);
+    await page.getByTestId('ds-save').click();
+    await eventually(async () => expect((await detail(pid)).designSystem.version === v0 + 1, '⑦ 保存应落库'), 10000);
+    await page.waitForTimeout(1200);
+    const asked7 = await page.getByTestId('ds-apply-ask').count();
+    if (asked7) await page.getByTestId('ds-apply-ask').getByRole('button', { name: '以后再说' }).click();
+    await S.check(() => expect(asked7 === 0, '⑦ 只改块外一句，保存后不该问「回刷所有屏？」'));
+    await md.fill((await md.inputValue()).replace('#123456', '#654321'));
+    await page.getByTestId('ds-save').click();
+    await S.check(() => page.getByTestId('ds-apply-ask').waitFor({ timeout: 5000 }));
+    if (await page.getByTestId('ds-apply-ask').count()) await page.getByTestId('ds-apply-ask').getByRole('button', { name: '以后再说' }).click();
+    // 9 导出：全局样式在 tailwind 样式之前，内容是第 8 步的值
+    const ex = await callTool(mcp, 'quilt.export_prototype', { projectId: pid });
+    expect(!ex.isError, `⑨ 导出失败：${ex.text.slice(0, 200)}`);
+    const exId = (ex.json as { id: string }).id;
+    const exDone = await waitJob(exId, 120);
+    const dl = await callTool(mcp, 'quilt.get_export', { jobId: exId });
+    const html = await (await fetch((dl.json as { url: string }).url)).text();
+    const pos = await sorted(html);
+    await S.check(() => expect(exDone.status === 'succeeded' && pos.global > 0 && pos.tailwind > pos.global && html.includes('--qg-fill:#654321') && !html.includes('--qg-fill:#123456'), `⑨ 导出件里全局样式应在 tailwind 样式之前且是 #654321：${exDone.status}，位置 ${JSON.stringify(pos)}，新值 ${html.includes('--qg-fill:#654321')}`));
+  } catch (e) { S.fail(e); }
+  finally {
+    await mcp.close();
+    await apiJson(`/v1/projects/${pid}`, { method: 'DELETE' }).catch(() => {});
+  }
+  S.done();
+  return 'css global 块进 tokens.globalCss、组件卡预览生效、契约 tokens 不带、回刷与新屏含它、面板只在块变时问回刷、导出件顺序对';
+});
+
 await browser.close();
 summary();

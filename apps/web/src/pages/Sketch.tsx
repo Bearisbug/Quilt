@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useSearchParams } from 'react-router';
-import { MAX_MOVE_DRAFTS, MAX_SUBTREE_BLOCKS, draftNameFromPrompt, failureText, type DraftFrame, type DraftFrameChoice, type JobDto, type ScreenDto } from '@quilt/core/browser';
+import { MAX_MOVE_DRAFTS, MAX_SUBTREE_BLOCKS, draftNameFromPrompt, failureText, failureKind, type DraftFrame, type DraftFrameChoice, type JobDto, type ScreenDto } from '@quilt/core/browser';
 import { api, ApiError } from '@/lib/api';
 import { useToast } from '@/lib/toast';
 import { Button } from '@/ui/ui';
@@ -40,7 +40,7 @@ const EDITABLE = 'input, textarea, select, [contenteditable]';
 // 服务端点名的原因（problem 的 errors[0]，没有就 title）；不是服务端的错（连不上）用 fallback
 const problemText = (e: unknown, fallback: string) => (e instanceof ApiError ? (e.problem as { errors?: { message: string }[] }).errors?.[0]?.message ?? e.problem.title : fallback);
 
-// 作业 chip 的文案：草稿本里只有这几种——出一张新草稿、改某一张、改某一张里的一块或几块（v1.26 qids）
+// 作业 chip 的文案：草稿本里只有这几种——出一张新草稿、改某一张、改某一张里的一块或几块（v1.26 qids）、下载一张（REQ-CORE-053）
 function draftJobLabel(j: JobDto, screens: ScreenDto[]): string {
   const i = j.input as { prompt?: string; screenIds?: string[]; qids?: string[] } | null;
   if (j.kind === 'generate') return tm('page.job.newDraft', { name: draftNameFromPrompt(i?.prompt ?? '') });
@@ -49,12 +49,13 @@ function draftJobLabel(j: JobDto, screens: ScreenDto[]): string {
     const name = screens.find((s) => s.id === (j.input as { screenId?: string } | null)?.screenId)?.name ?? tm('page.job.deletedDraft');
     return i?.qids && i.qids.length > 1 ? tm('page.job.editBlocks', { name, n: i.qids.length }) : tm('page.job.editBlock', { name });
   }
+  if (j.kind === 'export_prototype') return tm('page.job.download');
   return jobLabel(j, screens, []);
 }
 
 // 结束了的作业 chip 的文案按当时的界面语言现算（失败的一直留着，切语言要跟着换）：记下作业、结束那一刻的草稿表与失败原因的原始字段
 type EndedFrom = { job: JobDto; screens: ScreenDto[]; errorClass?: string; message?: string; blockGone: boolean };
-const endedReason = (f: EndedFrom, locale: Locale) => (f.blockGone ? tm('page.blockChanged') : failureText(f.job.kind, f.errorClass, f.message, 0, locale));
+const endedReason = (f: EndedFrom, locale: Locale) => (f.blockGone ? tm('page.blockChanged') : failureText(failureKind(f.job), f.errorClass, f.message, 0, locale));
 
 // PAGE-SKETCH（REQ-CORE-040，路由 /sketch，?d=<草稿 id> 是看板上正打开的那张）：沉浸式的一整页——顶部那一行是切换器 chip 与草稿工具条，其下看板，
 // 右侧记录栏，输入框缺省停在底边（可停左右边、可收起）；没有画布、工具栏与小地图。草稿就是草稿本这个项目的屏，读写全走项目与屏的接口（ADR-030）
@@ -134,6 +135,8 @@ export function SketchRoute() {
       if (e.type === 'succeeded') endJob({ ...chip, state: 'succeeded' });
       else endJob({ ...chip, state: 'failed', reason: endedReason(from, getLocale()) });
     }
+    // 下载草稿打包好了（REQ-CORE-053）：只在点了「下载」的这个标签页存文件，协作者那边只看到 chip
+    if (e.type === 'succeeded' && e.job?.kind === 'export_prototype' && mineJobs.current.has(e.jobId)) window.location.assign(api.exportUrl(e.jobId));
     if (e.type === 'succeeded') {
       if (pend?.jobId === e.jobId) { const id = (e.data.screenIds as string[] | undefined)?.[0] ?? sid; if (id) claim(id); else setPendingNew(null); }
       return;
@@ -321,6 +324,18 @@ export function SketchRoute() {
       else toast(problemText(e, t('page.retry.offline')), 'error');
     }
   };
+  // 下载（REQ-CORE-053）：建这张草稿的导出作业，不锁草稿，正在改时下的是当前这一版；这张已在打包（或请求还没回来）时按钮写原因、不再建第二个
+  const [requesting, setRequesting] = useState(false);
+  const downloading = requesting || (!!open && jobs.some((j) => j.kind === 'export_prototype' && (j.input as { screenId?: string } | null)?.screenId === open.id)) ? t('toolbar.download.busy') : null;
+  const download = async () => {
+    if (!projectId || !open || downloading) return;
+    setRequesting(true);
+    try {
+      const { job } = await api.projects.createJob(projectId, { kind: 'export_prototype', input: { screenId: open.id } });
+      book.track(job); mineJobs.current.add(job.id);
+    } catch (e) { toast(problemText(e, t('page.downloadFailed')), 'error'); }
+    finally { setRequesting(false); }
+  };
   // 改名、换画框（API-CORE-012）：元数据，不建修订；换画框后服务端按新画框重拍截图
   const patchDraft = async (patch: { name?: string; frame?: DraftFrame }, fallback: string) => {
     if (!open) return;
@@ -337,11 +352,12 @@ export function SketchRoute() {
     }
   };
 
-  // 收起（S8）：去掉 d、看板清空、焦点回输入框；在生成的照常生成，只是不再自动摆上来
+  // 收起（S8）：去掉 d、看板清空、焦点回输入框；在生成的照常生成，只是不再自动摆上来。
+  // 地址里还没有 d 也要换一次地址（replace）：路由按 transition 异步提交，认领新草稿的那次换地址可能还没落到 d 上，不盖掉它草稿会被摆回看板
   const collapse = useCallback(() => {
     if (!dRef.current && !pendingRef.current) return;
     setPendingNew(null);
-    if (dRef.current) openDraft(null);
+    openDraft(null, dRef.current ? 'push' : 'replace');
     composerRef.current?.focus();
   }, [openDraft]);
   // Esc 的先后（PAGE-SKETCH）：下拉与弹层自己先拦下；然后一次去掉全部胶囊回到改整张；最后才按 Q-SKETCH-3 收起看板
@@ -483,6 +499,7 @@ export function SketchRoute() {
           onFrame={(frame) => void patchDraft({ frame }, t('page.frameFailed'))}
           onRestored={() => void refresh()}
           onCopy={() => { if (open) setCopyFor(open); }}
+          onDownload={() => void download()} downloading={downloading}
           onDelete={() => { if (open) setDeleting(open); }}
           onCollapse={collapse}
           onEscape={escape} onShortcut={(code) => keyRef.current.shortcut(code)}

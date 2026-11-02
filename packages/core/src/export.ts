@@ -1,10 +1,30 @@
 import { colorVarsCss, isDarkPalette, type Tokens } from './tokens.ts';
 import { fontFace } from './fonts.ts';
 import { withSurfaceStates, type SurfaceStates } from './states.ts';
+import { DEVICE_SIZE, DRAFT_PAD } from './device.ts';
 
 // 导出单文件原型（REQ-PROTO-004 / ADR-003）：全部屏放进 <template>，hash 路由在同一文档内换 DOM，
 // 与预览态同构；Tailwind 生成 CSS 与 lucide 内联，离线可开（字体/图片仍需网络，可接受）。
 export type ExportScreen = { route: string; name: string; body: string; presentation?: 'push' | 'overlay' };
+
+// 状态维度（REQ-CORE-051）：导出里一律按缺省取值显示，不带切换。端上的维度在 head 的 JSON 块里，页内的在各屏的声明块里，
+// 页内与端上重名的不生效；data-when 成立的元素才显示，事件不播（原型与草稿共用）
+const STATES_JS = String.raw`function readJson(el) { try { return el ? JSON.parse(el.textContent || '') : null; } catch (e) { return null; } }
+function states() {
+  var cur = {}; var taken = {}; var html = document.documentElement;
+  var surface = readJson(document.querySelector('script[data-quilt-surface-states]'));
+  ((surface && surface.dims) || []).forEach(function (d) { cur[d.key] = d.default; taken[d.key] = 1; });
+  ((surface && surface.events) || []).forEach(function (e) { taken[e.key] = 1; });
+  document.querySelectorAll('script[data-quilt-states]').forEach(function (s) { var p = readJson(s); ((p && p.dims) || []).forEach(function (d) { if (!taken[d.key]) cur[d.key] = d.default; }); });
+  Array.prototype.slice.call(html.attributes).forEach(function (a) { if (a.name.indexOf('data-s-') === 0 && !(a.name.slice(7) in cur)) html.removeAttribute(a.name); });
+  Object.keys(cur).forEach(function (k) { html.setAttribute('data-s-' + k, cur[k]); });
+  document.querySelectorAll('[data-when]').forEach(function (el) {
+    var on = (el.getAttribute('data-when') || '').trim().split(/\s+/).filter(Boolean).every(function (part) {
+      var at = part.indexOf(':'); return part.charAt(0) !== '@' && at > 0 && part.slice(at + 1).split('|').indexOf(cur[part.slice(0, at)]) >= 0;
+    });
+    if (on) el.setAttribute('data-quilt-on', ''); else el.removeAttribute('data-quilt-on');
+  });
+}`;
 
 const EXPORT_RUNTIME = String.raw`(function () {
   var tpls = {}; var names = {}; var pres = {};
@@ -29,24 +49,7 @@ const EXPORT_RUNTIME = String.raw`(function () {
     f.querySelectorAll('script:not([src])').forEach(function (s) { if (s.type !== 'module' && s.type !== 'application/json') s.textContent = '{\n' + s.textContent + '\n}'; });
     return f;
   }
-  // 状态维度（REQ-CORE-051）：导出里一律按缺省取值显示，不带切换。端上的维度在 head 的 JSON 块里，页内的在各屏的声明块里，
-  // 页内与端上重名的不生效；data-when 成立的元素才显示，事件不播
-  function readJson(el) { try { return el ? JSON.parse(el.textContent || '') : null; } catch (e) { return null; } }
-  function states() {
-    var cur = {}; var taken = {}; var html = document.documentElement;
-    var surface = readJson(document.querySelector('script[data-quilt-surface-states]'));
-    ((surface && surface.dims) || []).forEach(function (d) { cur[d.key] = d.default; taken[d.key] = 1; });
-    ((surface && surface.events) || []).forEach(function (e) { taken[e.key] = 1; });
-    document.querySelectorAll('script[data-quilt-states]').forEach(function (s) { var p = readJson(s); ((p && p.dims) || []).forEach(function (d) { if (!taken[d.key]) cur[d.key] = d.default; }); });
-    Array.prototype.slice.call(html.attributes).forEach(function (a) { if (a.name.indexOf('data-s-') === 0 && !(a.name.slice(7) in cur)) html.removeAttribute(a.name); });
-    Object.keys(cur).forEach(function (k) { html.setAttribute('data-s-' + k, cur[k]); });
-    document.querySelectorAll('[data-when]').forEach(function (el) {
-      var on = (el.getAttribute('data-when') || '').trim().split(/\s+/).filter(Boolean).every(function (part) {
-        var at = part.indexOf(':'); return part.charAt(0) !== '@' && at > 0 && part.slice(at + 1).split('|').indexOf(cur[part.slice(0, at)]) >= 0;
-      });
-      if (on) el.setAttribute('data-quilt-on', ''); else el.removeAttribute('data-quilt-on');
-    });
-  }
+  ${STATES_JS}
   function addLayer(r) {
     var layer = document.createElement('div'); layer.setAttribute('data-quilt-overlay-layer', r);
     layer.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,0.45);overflow:auto;';
@@ -94,24 +97,9 @@ const EXPORT_RUNTIME = String.raw`(function () {
 })();`;
 
 export function buildPrototypeDocument(args: { title: string; tokens: Tokens; screens: ExportScreen[]; tailwindCss: string; lucideJs: string; startRoute?: string; states?: SurfaceStates | null }): string {
-  const { tokens } = args;
-  const colorVars = colorVarsCss(tokens.colors);
-  const radiusVars = Object.entries(tokens.radius).map(([k, v]) => `--radius-${k}:${v}`).join(';');
-  const font = fontFace(tokens.typography);
   const start = args.startRoute ?? (args.screens.find((s) => s.presentation !== 'overlay') ?? args.screens[0])?.route ?? '/';
   const templates = args.screens.map((s) => `<template data-route="${escapeAttr(s.route)}" data-name="${escapeAttr(s.name)}" data-presentation="${s.presentation ?? 'push'}">${s.body}</template>`).join('\n');
-  // dark: 变体按配色判（v0.89 ADR-005）：抽出来的 Tailwind CSS 是 .dark 祖先写法，暗色配色给 <html> 挂上 dark
-  return withSurfaceStates(`<!doctype html>
-<html lang="en"${isDarkPalette(tokens.colors) ? ' class="dark"' : ''}>
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(args.title)}</title>
-${font.lazyLink}
-<style>:root{${colorVars};${radiusVars}}html,body{margin:0;min-height:100%;background:var(--color-background);color:var(--color-on-background);font-family:${font.stack};-webkit-font-smoothing:antialiased}::view-transition-old(root),::view-transition-new(root){animation-duration:220ms}[data-when]:not([data-quilt-on]){display:none!important}</style>
-<style data-quilt="tailwind">${args.tailwindCss}</style>
-<script>${args.lucideJs}</script>
-</head>
+  return withSurfaceStates(`${documentHead(args)}
 <body data-start="${escapeAttr(start)}">
 <div id="quilt-root"></div>
 ${templates}
@@ -119,6 +107,59 @@ ${templates}
 </body>
 </html>
 `, args.states);
+}
+
+// 下载草稿（REQ-CORE-053 / API-PROTO-002 草稿）：正文原样放进 <body>，不经模板与路由——草稿常先引外部库再写用它的脚本，
+// 模板克隆插入的外部脚本是异步加载，顺序保不住。站内链接（/ 开头）与表单提交点了不跳走，单个文件里没有别的页可去。
+// 组件草稿包一层框居中放在页面上：先按看板的排版宽（桌面宽减两边留白）排一遍，再把框收到根的宽——
+// 定宽的组件这样才居中，横跨整行的（导航条之类）照旧横跨；根取法同截图的 DRAFT_ROOT_JS
+const DRAFT_RUNTIME = String.raw`(function () {
+  ${STATES_JS}
+  states();
+  if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest && e.target.closest('a[href]'); var href = a ? a.getAttribute('href') || '' : '';
+    if (href.charAt(0) === '/' || href === '#') e.preventDefault();
+  });
+  document.addEventListener('submit', function (e) { e.preventDefault(); }, true);
+  var frame = document.querySelector('[data-quilt-frame]'); if (!frame) return;
+  function fit() {
+    frame.style.width = '';
+    var r = frame.firstElementChild; while (r && /^(SCRIPT|STYLE|LINK|META|TEMPLATE|NOSCRIPT)$/.test(r.tagName)) r = r.nextElementSibling;
+    var w = r ? r.getBoundingClientRect().width : 0; if (w >= 1) frame.style.width = Math.ceil(w) + 'px';
+  }
+  fit(); window.addEventListener('load', fit); window.addEventListener('resize', fit);
+})();`;
+
+export function buildDraftDocument(args: { title: string; tokens: Tokens; body: string; tailwindCss: string; lucideJs: string; component: boolean }): string {
+  const frameCss = `body{box-sizing:border-box;min-height:100vh;padding:${DRAFT_PAD}px;display:flex;align-items:center;justify-content:center}[data-quilt-frame]{flex:none;width:min(100%,${DEVICE_SIZE.desktop.w - 2 * DRAFT_PAD}px);max-width:100%}`;
+  return `${documentHead(args, args.component ? frameCss : '')}
+<body>
+${args.component ? `<div data-quilt-frame>${args.body}</div>` : args.body}
+<script>${DRAFT_RUNTIME}</script>
+</body>
+</html>
+`;
+}
+
+// 导出件的文件头（原型与草稿共用）：token 变量、字体、Tailwind 生成的 CSS 与 lucide 都打进文件
+function documentHead(args: { title: string; tokens: Tokens; tailwindCss: string; lucideJs: string }, extraCss = ''): string {
+  const { tokens } = args;
+  const colorVars = colorVarsCss(tokens.colors);
+  const radiusVars = Object.entries(tokens.radius).map(([k, v]) => `--radius-${k}:${v}`).join(';');
+  const font = fontFace(tokens.typography);
+  // dark: 变体按配色判（v0.89 ADR-005）：抽出来的 Tailwind CSS 是 .dark 祖先写法，暗色配色给 <html> 挂上 dark
+  return `<!doctype html>
+<html lang="en"${isDarkPalette(tokens.colors) ? ' class="dark"' : ''}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHtml(args.title)}</title>
+${font.lazyLink}
+<style>:root{${colorVars};${radiusVars}}html,body{margin:0;min-height:100%;background:var(--color-background);color:var(--color-on-background);font-family:${font.stack};-webkit-font-smoothing:antialiased}::view-transition-old(root),::view-transition-new(root){animation-duration:220ms}[data-when]:not([data-quilt-on]){display:none!important}${extraCss}</style>
+${tokens.globalCss ? `<style data-quilt-global>${tokens.globalCss}</style>\n` : ''}<style data-quilt="tailwind">${args.tailwindCss}</style>
+<script>${args.lucideJs}</script>
+</head>`;
 }
 
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);

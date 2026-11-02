@@ -1,5 +1,5 @@
 import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
-import { MAX_ASSETS_PER_PROJECT, RADIUS_SCALES, tokensFromSeed, type ColorMode, type DesignPresetDto, type FontSource, type Palette, type Tokens } from '@quilt/core';
+import { MAX_ASSETS_PER_PROJECT, RADIUS_SCALES, tokensFromSeed, globalCssOf, type ColorMode, type DesignPresetDto, type FontSource, type Palette, type Tokens } from '@quilt/core';
 import { db, schema } from '../db/client.ts';
 import { problems } from '../lib/errors.ts';
 import { storage } from '../lib/storage.ts';
@@ -81,6 +81,7 @@ export async function applyPreset(ownerId: string, projectId: string, input: { p
     radiusScale: preset.radiusScale as keyof typeof RADIUS_SCALES,
     palette: palette?.[colorMode],
     colorMode,
+    globalCss: globalCssOf(preset.designMd),
   });
   const [updated] = await db.update(schema.designSystems)
     .set({ seedColor: preset.seedColor, tokens, palette, colorMode, designMd: preset.designMd, components: preset.components, version: input.expectedVersion + 1, updatedAt: new Date() })

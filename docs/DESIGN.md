@@ -12,21 +12,21 @@
 | 项目画像 | 生产产品（全部核心节生效） |
 | Owner | @bug |
 | 评审人 | @bug（产品 / 架构） |
-| 最后更新 | 2026-10-27（v1.53 全屏视图的屏目录把从入口点得到的屏收成一条，点不到的才一屏一屏列；v1.52 项目下分端、全屏视图、端上的状态维度、草稿搬进项目，设计稿已确认、数据结构与接口已签字；v1.51 单屏 HTML 取消 256 KB 上限；v1.50 只改选中的几块时，要动它们外面一层就不改、提示按 Shift+↑ 选到外层；v1.49 截图用的浏览器闲置 5 分钟就关掉、下一张截图再起；v1.48 草稿本里选元素的胶囊不带草稿名；v1.47 输入框变窄后不再冒出滚动条，页面自带滚动条样式时草稿与屏里照样不显示滚动条；v1.46 输入框里按 ↑ / ↓ 翻发过的话，参考图一起带回；v1.45 输入框左右两边能拖动改宽并记住；v1.44 输入框里的目标标签排成一行，放不下时横向滚动；v1.43 回到旧版只把当前版指回那一版，不再多出一个新版本；v1.42 开发用 Postgres 的日志行带上时间、进程号与库名；v1.41 导出原型嵌在别的页面里时不写宿主页的历史、原型不在视口里时换屏不报错、字体服务连不上时不再整屏空白；v1.40 图表色换成预置色板「柔和」的描边加填充两档，按钮与输入框高 30、图标与文字间距 8，网站图标换成小尺寸版；v1.39 选元素时没有指针位置的点击按落点元素取；v1.38 草稿本选元素开着、一块没选时 Esc 关掉选元素；v1.37 选元素时滚动，悬停框跟到指针下的元素；v1.36 作业完成的 chip 收窄到正好包住文字；v1.35 MCP 的 GET 回 405、请求日志汇总带各路由的数；v1.34 选元素不再被全透明的遮罩挡住；v1.33 作业完成时 chip 转成「任务完成」，停 10 秒再淡出，可提前关掉；v1.32 同一项目或草稿本里的人互相看到光标、选中、视野与在改的东西；v1.31 画布缩放调慢一半，连线改成苹果式细线；v1.30 局域网 IP 用 http 打开不再白屏，复制退回旧接口；v1.29 连线只在一屏进入交互时画这一屏的、换成彩色端口画法，连线与组件引用按差量写，截图编码压缩档取 4，请求与慢查询记进本机日志；v1.28 逐级选改用 Shift+↑ / Shift+↓，用量看板不把导出算给模型，截图编码限 2 路，会话列表去重；v1.27 截图存无损 WebP、旧版本只留缩略图、回到旧版复用原版的文件；v1.27 的 sharp 依赖由 Owner 选定；v1.26 选元素时按住 Shift 多选、几块一次改完；v1.25 草稿本按 ⌘Z 回到上一版、逐级选不再被焦点按钮吃掉；v1.24 设置改成用量、模型、系统三节，用量看板，台账记下项目、任务类型与模型名，界面上「通道」改叫「模型」；v1.24 的台账快照列与 v1.22 的数据模型、接口与 ADR-035 已由 Owner 签字；v1.23 撤下批注、双击组件卡把镜头摆过去；v1.22 本机使用记录；v1.21 草稿里只改一块也能带参考图；v1.20 界面支持中文与英文；v1.19 缩小显示的屏改用 zoom；v1.18 草稿出新版原地换；v1.17 去掉对话记录、作业 chip、记录栏浮层、画框不能跨组件与页面；v1.16 输入框停靠与收起、草稿放大；v1.15 界面视觉换成苹果风；v1.14 草稿写回与参照；v1.13 与 v1.14 的数据模型、接口与 ADR-030～033 已由 Owner 签字） |
+| 最后更新 | 2026-11-03（v1.60 全屏视图的布局对齐草稿本，工具条进顶部那一行，设备对着窗口居中，两栏浮在设备台上、开合不挪设备；v1.59 全屏视图里输入框浮在设备上，设备台一直铺到底边，屏放得更大；v1.58 多选里有组件卡时也出排列条，屏与组件卡一起对齐、等距、排成一行或一列；v1.57 设计说明里标 `css global` 的代码块作为全局样式注入每张屏与组件卡；v1.56 本机有多个 Claude 账号时，本机 Claude 订阅撞额度会换到还有额度的账号再跑；v1.55 草稿本里能把当前这张草稿下载成单文件 HTML，MCP 也能取；v1.54 窄窗口里屏目录与状态的抽屉停在输入框上方，不再被盖住一截；v1.53 全屏视图的屏目录把从入口点得到的屏收成一条，点不到的才一屏一屏列；v1.52 项目下分端、全屏视图、端上的状态维度、草稿搬进项目，设计稿已确认、数据结构与接口已签字；v1.51 单屏 HTML 取消 256 KB 上限；v1.50 只改选中的几块时，要动它们外面一层就不改、提示按 Shift+↑ 选到外层；v1.49 截图用的浏览器闲置 5 分钟就关掉、下一张截图再起；v1.48 草稿本里选元素的胶囊不带草稿名；v1.47 输入框变窄后不再冒出滚动条，页面自带滚动条样式时草稿与屏里照样不显示滚动条；v1.46 输入框里按 ↑ / ↓ 翻发过的话，参考图一起带回；v1.45 输入框左右两边能拖动改宽并记住；v1.44 输入框里的目标标签排成一行，放不下时横向滚动；v1.43 回到旧版只把当前版指回那一版，不再多出一个新版本；v1.42 开发用 Postgres 的日志行带上时间、进程号与库名；v1.41 导出原型嵌在别的页面里时不写宿主页的历史、原型不在视口里时换屏不报错、字体服务连不上时不再整屏空白；v1.40 图表色换成预置色板「柔和」的描边加填充两档，按钮与输入框高 30、图标与文字间距 8，网站图标换成小尺寸版；v1.39 选元素时没有指针位置的点击按落点元素取；v1.38 草稿本选元素开着、一块没选时 Esc 关掉选元素；v1.37 选元素时滚动，悬停框跟到指针下的元素；v1.36 作业完成的 chip 收窄到正好包住文字；v1.35 MCP 的 GET 回 405、请求日志汇总带各路由的数；v1.34 选元素不再被全透明的遮罩挡住；v1.33 作业完成时 chip 转成「任务完成」，停 10 秒再淡出，可提前关掉；v1.32 同一项目或草稿本里的人互相看到光标、选中、视野与在改的东西；v1.31 画布缩放调慢一半，连线改成苹果式细线；v1.30 局域网 IP 用 http 打开不再白屏，复制退回旧接口；v1.29 连线只在一屏进入交互时画这一屏的、换成彩色端口画法，连线与组件引用按差量写，截图编码压缩档取 4，请求与慢查询记进本机日志；v1.28 逐级选改用 Shift+↑ / Shift+↓，用量看板不把导出算给模型，截图编码限 2 路，会话列表去重；v1.27 截图存无损 WebP、旧版本只留缩略图、回到旧版复用原版的文件；v1.27 的 sharp 依赖由 Owner 选定；v1.26 选元素时按住 Shift 多选、几块一次改完；v1.25 草稿本按 ⌘Z 回到上一版、逐级选不再被焦点按钮吃掉；v1.24 设置改成用量、模型、系统三节，用量看板，台账记下项目、任务类型与模型名，界面上「通道」改叫「模型」；v1.24 的台账快照列与 v1.22 的数据模型、接口与 ADR-035 已由 Owner 签字；v1.23 撤下批注、双击组件卡把镜头摆过去；v1.22 本机使用记录；v1.21 草稿里只改一块也能带参考图；v1.20 界面支持中文与英文；v1.19 缩小显示的屏改用 zoom；v1.18 草稿出新版原地换；v1.17 去掉对话记录、作业 chip、记录栏浮层、画框不能跨组件与页面；v1.16 输入框停靠与收起、草稿放大；v1.15 界面视觉换成苹果风；v1.14 草稿写回与参照；v1.13 与 v1.14 的数据模型、接口与 ADR-030～033 已由 Owner 签字） |
 | 关联 | 契约 `api/openapi.yaml`（实现期建立） · 仓库 `github.com/Bearisbug/Quilt` · 安装 `npx quilt-canvas`（包 `apps/cli`） · 调研结论见会话记录 2026-09-07/08/09 |
 | 链路层 | 部分 |
 
-更早的版本（v0.4–v1.48）在 `docs/CHANGELOG.md`；下方两张表合计只留 v0.1–v0.3 与最近 5 版，再往前的随每次出版移过去。
+更早的版本（v0.4–v1.55）在 `docs/CHANGELOG.md`；下方两张表合计只留 v0.1–v0.3 与最近 5 版，再往前的随每次出版移过去。
 
 变更记录：
 
 | 日期 | 版本 | 涉及 ID | 一句话 | 类型 |
 | --- | --- | --- | --- | --- |
-| 2026-10-27 | v1.53 | FLOW-FULLVIEW、PAGE-FULLVIEW | 屏目录把从入口点得到的屏收成可展开的一条，点不到的按分组单列，每项只写屏名 | 界面 |
-| 2026-10-27 | v1.52 | REQ-CORE-049、REQ-CORE-050、REQ-CORE-051、REQ-CORE-052、FLOW-SURFACE、FLOW-FULLVIEW、FLOW-STATES、FLOW-SKETCH-MOVE、FLOW-SKETCH、INV-CORE-008、INV-CORE-009、INV-CORE-010、INV-CORE-011、INV-CORE-012、ENT-Surface、API-CORE-016、API-CORE-031、API-CORE-047、API-CORE-048、API-CORE-054、API-CORE-055、API-AGENT-002、API-AGENT-010、ADR-040、ADR-041、ADR-042、PAGE-FULLVIEW、PAGE-CANVAS、PAGE-SKETCH | 项目下分端，加全屏视图与端上的状态维度，草稿能一次搬进项目；设计稿已确认 | 功能 |
-| 2026-10-26 | v1.51 | API-CORE-047、API-AGENT-002、FLOW-SKETCH-COPY、PAGE-SKETCH | 单屏 HTML 取消 256 KB 上限：模型生成、MCP 写屏、分块上传、草稿写回都不再按大小拒绝 | 功能 |
-| 2026-10-26 | v1.50 | REQ-EDIT-002、API-CORE-006、FLOW-SKETCH-REFINE | 只改选中的几块时不许用脚本挪元素、不改外面一层；非动外面不可时作业失败，提示按 Shift+↑ 选到外层 | 功能 |
-| 2026-10-26 | v1.49 | ADR-002 | 截图用的浏览器闲置 5 分钟就关掉，下一张截图再起，不拍截图时不占内存 | 功能 |
+| 2026-11-03 | v1.60 | FLOW-FULLVIEW、PAGE-FULLVIEW | 全屏视图的布局对齐草稿本：工具条进顶部那一行，设备对着窗口居中，左右两栏浮在设备台上、开合不挪设备与工具条 | 界面 |
+| 2026-11-03 | v1.59 | FLOW-FULLVIEW、PAGE-FULLVIEW | 全屏视图里输入框浮在设备上，设备台不再给它让出底部，屏放得更大 | 界面 |
+| 2026-11-02 | v1.58 | REQ-CORE-018、PAGE-CANVAS | 多选里有组件卡时也出排列条，屏与组件卡一起对齐、等距、排成一行或一列 | 功能 |
+| 2026-11-02 | v1.57 | ADR-005、API-EDIT-002、REQ-EDIT-006、PAGE-CANVAS | DESIGN.md 里语言标 `css global` 的代码块是项目的全局样式，注入每张屏与组件卡，组件卡里引用项目自定变量的图表色与图标不再丢；面板里这块变了也问回刷 | 功能 |
+| 2026-10-31 | v1.56 | ADR-018 | 本机有多个 Claude 账号时，「本机 Claude 订阅」通道与聊天撞额度（429）就换到还有额度的账号再跑一次，账号由 `.env` 的 `QUILT_CLAUDE_PROFILE_PICKER` 指定的程序挑 | 功能 |
 
 变更记录（旧格式）：
 
@@ -67,6 +67,7 @@
 | FLOW-SKETCH-FORK | 屏拿到草稿本改 | 草稿本 | 设计中 | REQ-CORE-043 |
 | FLOW-SKETCH-COPY | 草稿写回项目 | 草稿本 | 设计中 | REQ-CORE-041、REQ-CORE-044 |
 | FLOW-SKETCH-MOVE | 草稿搬进项目 | 草稿本 | 设计中 | REQ-CORE-052 |
+| FLOW-SKETCH-DOWNLOAD | 下载草稿 | 草稿本 | 设计中 | REQ-CORE-053 |
 | FLOW-SETTINGS | 模型管理与外观 | 设置 | 已实现 | REQ-CORE-011、REQ-CORE-013、REQ-CORE-039 |
 | FLOW-USAGE | 用量台账与看板 | 设置 | 已实现 | REQ-CORE-008 |
 | FLOW-LOCALE | 界面语言 | 设置 | 设计中 | REQ-CORE-046 |
@@ -185,7 +186,7 @@
 
 1. S1 用户在顶栏把视图从「画布」切到「全屏」 〔界面：Web 顶栏｜apps/web/src/project/TopNav.tsx〕
 2. S2 左栏把从入口点得到的屏收成一条，其余按分组列（API-CORE-004） 〔界面：Web 屏目录｜apps/web/src/fullview/ScreenDirectory.tsx〕
-3. S3 中栏按设备尺寸放出当前这一屏的活页面 〔界面：Web 设备台｜apps/web/src/fullview/DeviceStage.tsx〕
+3. S3 设备台在窗口正中按设备尺寸放出当前这一屏的活页面 〔界面：Web 设备台｜apps/web/src/fullview/DeviceStage.tsx〕
 4. S4 用户在左栏点一项或展开那一条点一屏，或按 ↑ ↓ 翻 〔界面：Web 屏目录｜apps/web/src/fullview/ScreenDirectory.tsx〕
 5. S5 用户在页面里点链接，跳到这一端的目标屏（API-PROTO-001） 〔界面：Web 设备台｜apps/web/src/fullview/DeviceStage.tsx〕
 6. S6 用户在下方输入框写一句，改当前这一屏（API-CORE-010） 〔界面：Web 输入框｜apps/web/src/composer/Composer.tsx〕
@@ -204,7 +205,7 @@
 | 边界 | 这一端还没有屏 | 中栏写这一端还没有屏，输入框照常能造 | PAGE-FULLVIEW | TC-CORE-173 |
 | 边界 | 画布上选中着一屏 | 打开那一屏 | PAGE-FULLVIEW | TC-CORE-173 |
 | 边界 | 地址里的屏已被删 | 打开这一端第一屏〔提示：那一屏已被删除〕 | API-CORE-004 | TC-CORE-173 |
-| 边界 | 窗口窄 | 右栏收成抽屉，左栏可收起 | PAGE-FULLVIEW | TC-CORE-173 |
+| 边界 | 窗口窄 | 右栏收成抽屉，左栏可收起；抽屉停在输入框上方 | PAGE-FULLVIEW | TC-CORE-173、TC-CORE-187 |
 
 ##### S2 屏目录
 
@@ -225,6 +226,7 @@
 | 类型 | 分支 | 结果 | 依据 | 测试 |
 | --- | --- | --- | --- | --- |
 | 边界 | 端是桌面 | 按比例缩小到放得下，不裁切 | PAGE-FULLVIEW | TC-CORE-173 |
+| 边界 | 输入框停靠或收起，两栏开合 | 都浮在设备台上，设备与工具条的大小、位置不变 | PAGE-FULLVIEW | TC-CORE-194、TC-CORE-195 |
 | 边界 | 屏是叠层 | 底下先垫这一端第一张整屏 | REQ-PROTO-005；PAGE-FULLVIEW | TC-CORE-174 |
 | 失败 | 预览签名过期 | 静默重取地址后重载 | /errors/preview-token-invalid | 无用例 |
 
@@ -1052,7 +1054,7 @@
 | 应用简介 | 项目级的 3–5 句话：这是什么 APP、给谁用、调性；首轮规划器扩写，面板可编辑，每次生成都带 | `brief` | `ENT-Project`（字段） |
 | 样板屏 | 用户钦定的风格锚点屏，生成 / 修改时作为参考屏带入上下文；默认首轮第 1 屏 | `exemplarScreenId` | `ENT-Project`（字段） |
 | 约定 | DESIGN.md 的 `## 约定` 节：跨屏生效的绝对规则清单（≤ 20 条），只经提炼 + 预览确认写入 | `conventions` | `ENT-DesignSystem`（`design_md` 内） |
-| 前置样式 | 服务端拼进每版 HTML `<head>` 的 token CSS 变量与运行时脚本，模型不生成 | `prelude` | `ENT-ScreenRevision`（拼装规则见 §18 ADR-005） |
+| 前置样式 | 服务端拼进每版 HTML `<head>` 的 token CSS 变量、DESIGN.md 的全局样式与运行时脚本，模型不生成 | `prelude` | `ENT-ScreenRevision`（拼装规则见 §18 ADR-005） |
 | 元素 ID | 服务端注入到每个元素上的稳定标识 `data-qid` | `qid` | `ENT-ScreenRevision`（HTML 内） |
 | 作业 | 一次异步的生成/编辑/回刷/导出任务，含流式进度 | `job` | `ENT-GenerationJob` |
 | 对话 | 项目内的多轮消息流；每条助手消息关联一个作业与受影响屏幕 | `thread` / `message` | `ENT-Message` |
@@ -1116,7 +1118,7 @@
 | REQ-CORE-013 | 在设置「模型」里增删改并验证自己的模型，验证通过的才进输入框下拉 | 目标 ①③⑤ | P1 / M7 · M10 · v1.24 改写 |
 | REQ-CORE-011 | 在输入框里选这一次由哪个模型或本机 agent 来做，凭据只在服务端 | 目标 ①③⑤ | P1 / M6 · M10 · v1.24 改写 |
 | REQ-CORE-017 | **一键安装与本地运行**（v0.32）：`npx quilt-canvas` 首次运行即初始化 `~/.quilt`（PGlite 数据库、对象存储、`config.env` 密钥；v1.03 起目录 0700、`config.env` 0600，每次启动对已有的目录与文件补一次 chmod）、跑迁移、起服务（API + 静态前端同端口，预览域另一端口，只绑 `127.0.0.1`）、自动打开浏览器；第二次启动秒开；截图优先用本机已装的 Chrome / Edge，都没有时提示 `npx playwright install chromium`；`DATABASE_URL` 留空即用内置 PGlite，设了就连外部 Postgres（开发 / 将来 SaaS 用）；不需要 Docker、不需要手写 `.env`；API 与 MCP 只受理本机画布与本机客户端发来的请求（`Host` / `Origin` 校验，v0.75，见 §15） | 目标 ⑥ | P0 / M10 · v0.75 补充 |
-| REQ-CORE-018 | **多选排列**（v0.34）：选中 ≥ 2 屏、未聚焦、未在就地展开候选时，画布顶部出现排列条（在可用区内居中、右端避让侧面板）：左对齐 / 水平居中 / 右对齐 / 上对齐 / 垂直居中 / 下对齐（按选中集合的外接框算），横向等距 / 纵向等距（≥ 3 屏；保住首尾两屏，中间按间隙均分）；点即生效、只动位置变了的屏，落库走 `API-CORE-012` 的位置 PATCH，**等全部 PATCH 有结果再决定**：任一失败就点名哪几屏没排上并重取（成功的那几屏不回滚，它们已经落库） ；**可撤销**（v0.41）：拖动与对齐 / 等距都压进画布的位置撤销栈，`⌘Z` 逐步还原、至多 20 步；**排成一行 / 排成一列**（v0.52，≥ 2 屏）：按固定 80 px 间距把选中的屏排成同一行（同 y）或同一列（同 x），顺序取当前位置（行按 x、列按 y 升序，相同再按另一轴），起点取外接框左上角；落库与撤销同上，撤销标签「排列」 | 目标 ③ | P1 / v0.34 · v0.52 补充 |
+| REQ-CORE-018 | **多选排列**（v0.34）：选中 ≥ 2 张卡（屏或组件卡）、未聚焦、未在就地展开候选时，画布顶部出现排列条（在可用区内居中、右端避让侧面板）：左对齐 / 水平居中 / 右对齐 / 上对齐 / 垂直居中 / 下对齐（按选中集合的外接框算），横向等距 / 纵向等距（≥ 3 张；保住首尾两张，中间按间隙均分）；点即生效、只动位置变了的卡，落库走 `API-CORE-012` / `API-EDIT-004` 的位置 PATCH，**等全部 PATCH 有结果再决定**：任一失败就点名哪几张没排上并重取（成功的不回滚，已经落库）；**可撤销**（v0.41）：拖动与对齐 / 等距都压进画布的位置撤销栈，`⌘Z` 逐步还原、至多 20 步；**排成一行 / 排成一列**（v0.52，≥ 2 张）：按固定 80 px 间距把选中的卡排成同一行（同 y）或同一列（同 x），顺序取当前位置（行按 x、列按 y 升序，相同再按另一轴），起点取外接框左上角；落库与撤销同上，撤销标签「排列」 | 目标 ③ | P1 / v0.34 · v0.52、v1.58 补充 |
 | REQ-CORE-019 | **项目素材库**（v0.35）：项目级素材（logo / 插图 / 模板）上传即有稳定 URL——`SVG / PNG / JPEG / WebP`（类型按文件正文认定，不信客户端给的 `Content-Type`：浏览器按扩展名给，改名的 webp 会以 `image/png` 下发、屏里永远渲染不出来），单个 ≤ 5 MB、每项目 ≤ 50 个；设计系统面板里管理（上传 / 删除 / 复制引用地址），URL 走预览域 `/a/{projectId}/{assetId}`，随项目删除一并清理；素材清单（名字 + URL + 像素尺寸）进每次生成的 prompt，模型用 `<img src="…">` 引用真实素材，不再拿纯色块占位 | 目标 ④ | P1 / v0.35 |
 | REQ-CORE-020 | 多个作业可同时在跑，只有真冲突时才挡住发送（见 `PAGE-CANVAS`） | 目标 ①③ | P0 / v0.36 |
 | REQ-CORE-021 | **设计预设**（v0.40）：把一个项目的设计系统存成账号级预设,供别的项目复用——同一品牌的 App 与 Web 两个项目共用一套视觉。预设内容 = 种子色 / 字体 / 圆角 / 品牌色板 / 色板模式 / DESIGN.md / 组件配方 + **素材副本**（logo 等，按值复制，`≤ 50` 个）；存的是输入而非算好的 tokens，套用时按当时的引擎重算。入口两处：新建项目弹窗的「设计预设」下拉（默认「不用预设」）、设计系统面板的预设区（存为预设 / 套用 / 删除；套用后问一次「回刷所有屏？」）。预设与项目解耦：存完之后改哪边都不影响另一边 | 目标 ④ | P1 / v0.40 |
@@ -1142,6 +1144,7 @@
 | REQ-CORE-050 | 全屏视图：按分组一次看一屏活页面，就地改 | 目标 ⑨ | P1 / 多端 |
 | REQ-CORE-051 | 端上定义状态维度，右栏切取值，各屏按取值显示 | 目标 ⑨ | P1 / 多端 |
 | REQ-CORE-052 | 把几张草稿一次搬进某个项目的某一端 | 目标 ⑦ | P1 / 草稿本 |
+| REQ-CORE-053 | 把当前这张草稿下载成双击就能打开的单文件 HTML | 目标 ⑦ | P1 / 草稿本 |
 | REQ-AGENT-001 | MCP server（Streamable HTTP，`http://127.0.0.1:3100/mcp`）+ 高层工具（生成/编辑/列表/取屏/截图）。**v0.32：本地版免鉴权**——服务只绑回环地址，不校验凭据；v0.75 起 `/mcp` 先过来源校验（`Host` 须是本机地址，带 `Origin` 时须在名单里，见 §15「本地服务」），本机 MCP 客户端不带 `Origin`、照常接入；OAuth 2.1 接入推迟到 SaaS | 目标 ⑤ | P0 / M4 · M10 改写 · v0.75 补充 |
 | REQ-AGENT-002 | MCP 工具覆盖画布能做的事，只有通道的增删改留在设置页 | 目标 ⑤ | P0 / M4 |
 | REQ-AGENT-003 | **本机 agent 执行作业**（v0.34 改写）：通道选「交给本机 Claude Code」并在会话下拉里选定一个本机正在运行的 Claude Code 交互式会话后，发送建的是 `runner=agent` 的 `generate` / `edit_screens` / `edit_component`（v0.99）作业（`input.runner = { kind:"agent", tool:"claude-code", sessionId }`），由 Quilt 进程的 `agentDelivery` 立即把提示词（项目、指令、目标屏与各自的 `expectedRevisionId`、各目标屏此前已生效的用户指令（v0.87 `ADR-012`）、作业 id、MCP 地址与接入命令、收口要求；改组件时目标是组件：它的 `componentId` 与 `expectedVersion`、用在哪几屏、这个组件此前的指令与组件写法，v0.99）**投递到该会话的 inbox socket**，作业随即 `running`（`output.delivery = { sessionId, name, deliveredAt }`）；会话在自己的终端窗口里做，经本机 MCP 回写（带 `jobId` 的 `quilt.update_screen` 必须传 `expectedRevisionId`，不一致 409；改组件用带 `jobId` 的 `quilt.update_component`，回刷到的屏记在该作业名下，v0.99），做完调 `quilt.finish_job { jobId, status, summary }` 收口 → `succeeded`（`output.screenIds` = 该作业名下修订所在屏）或 `failed errorClass=agent`；投递失败（会话已关、socket 拒绝）→ `failed errorClass=agent`；30 分钟没收口 → `failed errorClass=timeout`；取消作业 = 标 `cancelled`，之后该 jobId 的回写与收口都被拒（会话那边的活由用户自己叫停）；作业运行期间持屏锁（与云端作业同一条索引）；agent 通道固定 1 版。**会话列表**（`API-AGENT-010`）：读 Claude Code 登记处 `~/.claude/sessions/*.json`，只取 `kind=interactive`、`peerProtocol=1`、socket 250 ms 探活通过的，按最近活跃排序、列全机；有名字（`nameSource=user`）显示名字，派生名显示会话 UUID，另带目录名与 idle / busy。**选择跨会话记忆**，同通道选择一样不必每条重选；记住的会话已关闭时不自动换人，下拉回到「选择会话」、发送被挡并说明。agent 面板 = `runner=agent` 的作业列表（投递到谁、状态、收口摘要），靠**轮询** `API-CORE-029` 推进、不订阅作业事件流（各开一条会撞满浏览器同源 6 条的连接额度，见 §16 连接预算）。无头 `claude -p` / `codex exec` 拉起路径删除；派活队列、租约、长轮询领取仍不存在。**Codex（v0.68，`ADR-020`）**：通道「交给本机 Codex」（`input.runner = { kind:"agent", tool:"codex", sessionId: <线程 UUID> }`），会话下拉列 Codex 线程库 `$CODEX_HOME/state_5.sqlite`（只读）里用户自己开的线程（`thread_source=user`、来源为桌面版 / VS Code / 终端，排除无头 `exec`、子 agent 与审查线程，未归档，按最近活跃排序、取前 50），每项带标题、目录名、在哪个应用（桌面版 / VS Code / 终端）与「已打开 / 未打开」（`$CODEX_HOME/thread-writer-locks/<id>.lock` 此刻被某个进程占着即已打开，用 `lsof` 查；只看文件在不在会误判——Codex 进程被杀后锁文件会留下，实测）；投递 = 执行 `codex queue --thread <id> --message <提示词>`，线程在任何 Codex 窗口里打开着就由那个窗口取走执行（排在当前这一轮之后，不打断）；线程未打开时再执行 `open codex://threads/<id>` 让桌面版打开它（会把桌面版切到前台）、取走排队的消息；打开失败（只装了 CLI / VS Code 插件、没有桌面版）不算投递失败——消息已经在队列里，线程之后在哪个窗口打开就由哪个窗口执行：作业保持 `running`、照常 30 分钟计时，`delivery.opened=false` 并记 `openError`，助手消息与 agent 面板提示用户在 Codex 里打开这个线程（v0.79；此前标成「投递失败」，消息之后照样执行，回写与收口全被 `409 job-finished` 挡掉）；`output.delivery` 另记 `tool` 与 `opened`；收口、计时、屏锁、取消与 Claude Code 完全一致。只能投给已有线程：桌面版没有带提示词新开会话的入口。Codex 默认每次调 MCP 工具都要用户批准，要让投来的作业自己跑完，`[mcp_servers.quilt]` 须设 `default_tools_approval_mode = "approve"`（设置页与安装提示写明）；不设时由用户在 Codex 窗口里逐个批准 | 目标 ⑤ | P0 / M4 · M10 · v0.34 改写 · v0.87 补充 |
@@ -1548,6 +1551,7 @@ SaaS 阶段的会话 cookie 与 MCP Bearer 推迟。
     草稿有参照项目时（`REQ-CORE-042`，`ADR-033`）：提示词改带该项目的 DESIGN.md、token 类、组件配方与路由表（链接可写它的路由），落库时按它的 prelude 拼装；参照项目被删后退回自由风格。
     只改一块（`REQ-CORE-045`）：草稿本里同样受理 `regenerate_subtree`（`API-CORE-006`，目标是草稿、`qid` 是点选的元素），提示词换成草稿规则与参照项目，落库不做 lint。
     `runner.kind=agent` 时照常投递到会话，提示词换成草稿规则：新草稿用带 `jobId` 的 `quilt.create_screen` 写进草稿本（`route` 可省），改草稿用带 `jobId` 与 `expectedRevisionId` 的 `quilt.patch_screen` / `quilt.update_screen`，不读设计契约。
+    下载（`REQ-CORE-053`）：`API-CORE-006` 在草稿本里另受理带 `screenId` 的 `export_prototype`，规则见 `API-PROTO-002`。
   - 端（`REQ-CORE-049`）：请求增 `surfaceId?`，造屏时透传给 `generate`；草稿本里带它 `400 /errors/validation`
   - 错误：同 `API-CORE-006`
 - **`API-CORE-019` createAttachmentUpload** — 实现 `REQ-CORE-012`
@@ -1609,7 +1613,7 @@ SaaS 阶段的会话 cookie 与 MCP Bearer 推迟。
     修订不可变，但这份**响应**不是——运行时每次下发都换成当前版本，标成 `immutable` 的 10 分钟里浏览器连条件请求都不发，运行时修复到不了已经开着的会话；而 iframe 是聚焦那一刻才建的，刷新页面（含硬刷新）也绕不过这层缓存。
     本地形态下重取一份 30 KB HTML 没有成本
   - 无 cookie、无登录；错误 `403 /errors/preview-token-invalid`
-  - 共享组件预览（v0.46 `REQ-EDIT-006`）：`GET https://{preview-host}/c/{projectId}/{componentId}?v={version}&t={signedToken}`；返回只含这一个组件的文档（同一份 prelude + 组件正式 HTML 作为 body 里唯一的根，根元素带 `data-component`），加载完成（`load`）后向父页 `postMessage { type:"quilt:component-size", componentId, x, y, w, h }` 报根元素在视口里的框（`getBoundingClientRect`，x / y 向下取整、w / h 向上取整），之后用 `ResizeObserver` 盯着根元素、尺寸变了再报（v0.76：交互态里组件自身状态改变了高度，卡片跟着变）——画布卡片按它定大小、按 x / y 对齐裁切，不写死。
+  - 共享组件预览（v0.46 `REQ-EDIT-006`）：`GET https://{preview-host}/c/{projectId}/{componentId}?v={version}&t={signedToken}`；返回只含这一个组件的文档（同一份 prelude（含 DESIGN.md 的全局样式，v1.57）+ 组件正式 HTML 作为 body 里唯一的根，根元素带 `data-component`），加载完成（`load`）后向父页 `postMessage { type:"quilt:component-size", componentId, x, y, w, h }` 报根元素在视口里的框（`getBoundingClientRect`，x / y 向下取整、w / h 向上取整），之后用 `ResizeObserver` 盯着根元素、尺寸变了再报（v0.76：交互态里组件自身状态改变了高度，卡片跟着变）——画布卡片按它定大小、按 x / y 对齐裁切，不写死。
     父页始终按设备整屏给这个文档视口（见 §13「共享组件」），视口不随卡片变，持续上报才不会自我反馈；组件文档里关掉背景模糊（`backdrop-filter: none`，v0.73）：组件卡在画布缩放不是 100% 时也可交互，浏览器对缩放过的 iframe 只重画悬停处那一小块时，这一块里的背景模糊会取到块外的透明像素，画出一片往外渐暗的灰影（用户实测：交互态悬停底栏的 tab，100% 不出现、其余缩放都出现）。
     关的范围是**根元素与在文档流里的后代**（v0.76 收窄）：它们背后是根元素或卡片的纯色底，关掉画面不变；组件内部带 `absolute` / `fixed` / `sticky` 的层连同其子树**不关**——这类层压在组件自己的内容（图片、渐变）上，关掉就与屏里的实际渲染不一致（v0.73 一律关掉时，压在组件图片上的毛玻璃说明条在卡片里是清晰的、在屏里是模糊的）。
     取舍：这类层在非 100% 缩放的交互态悬停时仍可能出现那片灰影，现象只在有头浏览器里出现、无头截图复现不了。
@@ -1781,6 +1785,13 @@ SaaS 阶段的会话 cookie 与 MCP Bearer 推迟。
     连不上字体服务又不报错时（被墙、弱网），先用回退字体显示，不会停在这张样式表上整屏空白；屏文档的 prelude 仍是阻塞写法
   - 端（`REQ-CORE-049`）：`export_prototype` 的输入增 `surfaceId?`（缺省第一端），只导出这一端的屏，项目有两端以上时文件名是 `<项目名> · <端名> - Prototype.html`
   - 状态（`REQ-CORE-051`）：导出里各维度按缺省取值显示，不带切换
+  - 草稿（`REQ-CORE-053`）：草稿本里 `export_prototype` 的输入是 `{ screenId }`，必填，指这个草稿本里的一张草稿；导出它的当前这一版，文件名是 `<草稿名>.html`（取下载那一刻的名字，草稿已被删就用草稿本的名字）
+    草稿正文原样放进 `<body>`，不经模板与路由：草稿常先引外部库再写用它的脚本，模板插入的外部脚本是异步加载，顺序保不住。
+    文件里只有这一页，站内链接（`/` 开头）与表单提交点了不跳走
+    样式与图标同上打进文件，设计系统取草稿的参照项目，没有参照项目时取草稿本自己的；页内状态按缺省取值显示
+    页面草稿（手机页、桌面页）按整页打开；组件草稿居中放在页面正中，四周留白，底色取那套设计系统的背景色。
+    组件的宽度与看板上一样：定宽的保持原宽，横跨整行的（导航条之类）与看板的排版宽同宽
+  - 错误（草稿）：草稿本里不带 `screenId`、普通项目带 `screenId` → `400 /errors/validation`；`screenId` 不是这个草稿本里的草稿 → `404 /errors/not-found`；草稿还没有内容 → `409 /errors/screen-busy`；草稿正在改时不拦，下的是当前这一版
 
 ### EDIT（M3）
 
@@ -1791,7 +1802,7 @@ SaaS 阶段的会话 cookie 与 MCP Bearer 推迟。
     组件被删后实例名字不再存在，直改照常放行
   - 错误：`404 /errors/element-not-found`、`409 /errors/revision-conflict`、`409 /errors/component-locked`（v0.43 起不再因 lint 被拒：违规只进 `lintReport`，照样落修订）
 - **`API-EDIT-002` updateDesignSystem** — 实现 `REQ-EDIT-003`
-  - `PUT /projects/{projectId}/design-system`，请求 `{ seedColor?, fontFamily?, fontSource?, fontUrl?, radiusScale?, palette?, colorMode?, designMd?, conventions?: string[], expectedVersion }`；字体三件（v0.44）：`fontFamily` 是族名（`^-?[\p{L}\p{N}][\p{L}\p{N} _-]{0,79}$`），`fontSource` = `google|system|url`，`fontUrl` 只在 `url` 来源下生效（https、≤ 500 字符、不含引号与尖括号），合并后来源为 `url` 却没有链接 → `400 /errors/validation`（`path=fontUrl`）；`system` 来源的 prelude 不发任何外链、用本机字体栈；`palette`（v0.35 `REQ-EDIT-005`）= `{ light:{ <tokenKey>:"#RRGGBB" }, dark?:{…} } | null`，键取自 26 个 token 色键、逐键覆盖种子派生值，`null` 清空回到纯派生；`colorMode` = `light|dark`，选当前生效的那套；未覆盖键的派生值按它取 Material 对应方案（`REQ-EDIT-005`）。
+  - `PUT /projects/{projectId}/design-system`，请求 `{ seedColor?, fontFamily?, fontSource?, fontUrl?, radiusScale?, palette?, colorMode?, designMd?, conventions?: string[], expectedVersion }`；字体三件（v0.44）：`fontFamily` 是族名（`^-?[\p{L}\p{N}][\p{L}\p{N} _-]{0,79}$`），`fontSource` = `google|system|url`，`fontUrl` 只在 `url` 来源下生效（https、≤ 500 字符、不含引号与尖括号），合并后来源为 `url` 却没有链接 → `400 /errors/validation`（`path=fontUrl`）；`system` 来源的 prelude 不发任何外链、用本机字体栈；`palette`（v0.35 `REQ-EDIT-005`）= `{ light:{ <tokenKey>:"#RRGGBB" }, dark?:{…} } | null`，键取自 26 个 token 色键、逐键覆盖种子派生值，`null` 清空回到纯派生；`colorMode` = `light|dark`，选当前生效的那套；未覆盖键的派生值按它取 Material 对应方案（`REQ-EDIT-005`）。`designMd` 里的 `css global` 代码块随同一次写入抽进 `tokens.globalCss`（`ADR-005` v1.57）。
     三条口径（v0.38）：**400 只在请求显式带 `colorMode:"dark"` 且合并后没有暗色色板时报**（清空色板这类请求没碰 `colorMode`，不该被存量模式连带拒掉）；这次请求把暗色色板撤掉时 `colorMode` 自动回落 `light`；`dark:{}`（零个覆盖键）归一为「没有暗色色板」——面板在暗色下把 dark 的键逐个删完就会提交这个形状，拒了用户存不下去、卡在面板里。
     `conventions` 整体替换 DESIGN.md 的 `## 约定` 节（≤ 20 条、每条一行；没有该节则追加），是「记为约定」预览确认后的唯一写入口；响应 `200 { designSystem }`（`version+1`）；乐观锁是条件更新 `WHERE version = expectedVersion`，影响 0 行即 `409 /errors/version-conflict`（v0.77：此前先读版本、比对后按 id 更新，同一 `expectedVersion` 并发 6 个请求全部 200 并返回同一个新版本号，后写的静默覆盖先写的——画布面板保存与 agent 的 `update_design_system` 同时发生时一方改动丢失、双方都显示成功）；回刷屏幕由 FE 随后调 `API-CORE-006 kind=apply_design_system`（只改 token）或 `kind=edit_screens screenIds=全部 + 固定指令「按更新后的约定重做」`（改了约定）
   - v0.85（`ADR-025`，P1 接口先行、面板编辑 P4）：请求增 `tokenExt?`，形状见 §9「token 扩展输入」。**按顶层键合并**：带了的顶层键（`typography` / `spacing` / `radius` / `elevation` / `state` / `motion` / `hairline` / `notUsed`）整体替换该键，某键给 `null` 回到默认，整个 `tokenExt: null` 全部回到默认；`palette` 的可覆盖键从 26 个增到 29 个（加 `surfaceSunken / surfaceRaised / surfaceOverlay`）。
@@ -1853,7 +1864,7 @@ SaaS 阶段的会话 cookie 与 MCP Bearer 推迟。
 | `quilt.get_revision` / `quilt.restore_revision` / `quilt.adopt_candidate` / `quilt.list_candidates` | 底层 | `API-CORE-014` / `API-CORE-015` / `API-CORE-025`（单屏 / 整组）/ `API-CORE-026` | v0.51。`get_revision { screenId, revisionId }` 直接返回该版 HTML 文本与元数据（不是签名 URL——agent 拿到就能重推）；`restore_revision` 带 `expectedRevisionId`，与 REST 一样只把 current 指回那一版、截图用不了时重拍（v1.43）；`adopt_candidate { jobId, index, screenId? }`（v0.60 单屏与整批合并）：按作业 + 版号寻址，`screenId` 缺省 = 该作业出过候选的每一屏；逐屏成败，返回 `{ adopted: id[], skipped: [{ screenId, error }] }`，`error` 是 `/errors/not-found`（没有那一版）/ `revision-conflict` / `screen-busy`；`screenId` 不在该作业候选里 `404 /errors/not-found` |
 | `quilt.move_screens` | 底层 | `API-CORE-012`（`x` / `y`）+ `API-EDIT-004 PATCH`（组件只挪位置，不升版不回刷） | v0.51。`{ screens?: [{ id, x, y }], components?: [{ id, x, y }] }` 逐张写、逐张成败，返回 `{ moved: { screens, components }, failed: [{ id, error }] }`；与画布多选批量移动（`REQ-CORE-004` v0.47）落的是同一条路径 |
 | `quilt.edit_element` | 底层 | `API-EDIT-001` | v0.51。零 token 直改：`{ screenId, qid, ops, expectedRevisionId }`，`ops` 同 REST（`text` / `classes` / `style` / `link` / `remove` / `detach`），`409 /errors/component-locked` 同样适用 |
-| `quilt.regenerate_subtree` / `quilt.edit_component` / `quilt.propose_design_system` / `quilt.export_prototype` | 高层 | `API-CORE-006` 对应四种 kind | v0.51。都返回作业句柄。`propose_design_system` 的产出在 `output.proposal`，画布侧的「预览确认」在这里就是 agent 自己的判断，确认后经 `quilt.update_design_system` 的 `conventions` / token 字段写回；`edit_component` 不接 `runner.kind=agent`：调用方本身就是会话，自己用 `quilt.update_component` 写（REST 发消息从 v0.99 起可以把改组件投递到本机会话）；`regenerate_subtree` 收 `qids`（v1.26，一次改几块）；`regenerate_subtree` 与 `edit_component` 收 `attachmentIds`（参考图，同 `quilt.generate_screens`，v1.21）；`export_prototype` 只收 `surfaceId?`（v1.52，缺省第一端）、无模型调用 |
+| `quilt.regenerate_subtree` / `quilt.edit_component` / `quilt.propose_design_system` / `quilt.export_prototype` | 高层 | `API-CORE-006` 对应四种 kind | v0.51。都返回作业句柄。`propose_design_system` 的产出在 `output.proposal`，画布侧的「预览确认」在这里就是 agent 自己的判断，确认后经 `quilt.update_design_system` 的 `conventions` / token 字段写回；`edit_component` 不接 `runner.kind=agent`：调用方本身就是会话，自己用 `quilt.update_component` 写（REST 发消息从 v0.99 起可以把改组件投递到本机会话）；`regenerate_subtree` 收 `qids`（v1.26，一次改几块）；`regenerate_subtree` 与 `edit_component` 收 `attachmentIds`（参考图，同 `quilt.generate_screens`，v1.21）；`export_prototype` 收 `surfaceId?`（v1.52，缺省第一端）、无模型调用；对草稿本建时改收 `screenId`，导出那一张草稿（v1.55，`REQ-CORE-053`，规则同 `API-PROTO-002`），之后照常 `quilt.get_export` 取下载地址 |
 | `quilt.get_export` | 底层 | `API-PROTO-002` | v0.51。`{ jobId }` → `{ url, bytes }`，`url` 是 5 分钟签名对象地址（curl 即可下载）；作业未完成 `409 /errors/job-not-finished` |
 | `quilt.list_runners` | 高层 | `API-CORE-023` | v0.51。给 `runner` 字段取 id（响应与 REST 同 DTO，不含密钥）；参考图直传见 `quilt.create_upload_url` |
 | `quilt.list_jobs` / `quilt.cancel_job` / `quilt.get_job_events` | 高层 | `API-CORE-029` / `API-CORE-009` / `API-CORE-008` | v0.51。`get_job_events { jobId, after? }` 是拉取式：返回 `seq > after` 的事件列表，不是 SSE |
@@ -1896,11 +1907,11 @@ FE 请求超时：普通 15 s，通道验证（`API-CORE-022`）100 s（v0.69：
 | 设备形态 | `deviceType` | `device_type` | enum | 是 | `mobile`(390×844) / `desktop`(1280×800)；创建后不可改；未知值 FE 按 mobile 渲染；端上一份，项目上的只记建项目时第一端的设备 | px | 否 |
 | 项目状态 | `status` | `status` | enum | 是 | `active` / `archived`（极简运营态：Owner 单向归档/恢复，无多步流程，不建状态机） | — | 否 |
 | 种子色 | `seedColor` | `seed_color` | string | 是 | `#RRGGBB` | — | 否 |
-| token | `tokens` | `tokens` | jsonb | 是 | 由种子色、`palette`、字体、圆角档与 `token_ext` 算出的成品，读的人不必知道来源。v0.85（`ADR-025`）形状：`colors{29 键}`（26 键 + `surfaceSunken / surfaceRaised / surfaceOverlay`，派生值取中性色调色板：亮 94 / 100 / 100、暗 4 / 17 / 22；现有 `surface` 亮 99、暗 10 不变）/ `typography{fontFamily, fontSource: google\|system\|url, fontUrl?, weights: number[], scale: Step[], display: Step[]}`（`Step = {key, role, size, lineHeight, tracking, weight?, zh?:{lineHeight?, tracking?, fontFamily?}}`，`size` / `lineHeight` 单位 px、`tracking` 单位 em；默认 `scale` = Tailwind 默认 7 档 xs 12/16、sm 14/20、base 16/24、lg 18/28、xl 20/28、2xl 24/32、3xl 30/36，字距 0、不写字重；默认 `display = []`；默认 `weights = [400,500,600,700]`）/ `spacing{base: 4, rhythm{withinGroup: 8, betweenGroups: 16, section: 32}}`（px，组内 / 组间 / 区块，键名与 profile-2 的 `space.*` 角色一致）/ `radius{sm, md, lg, full, innerMin}`（`innerMin` 默认 4px）/ `elevation{sunken, default, raised, overlay: {surface: 色键, shadow}}`（阴影默认 `none`）/ `state{hover: 0.08, focus: 0.10, pressed: 0.10, dragged: 0.16, disabled: 0.38, focusRing{width: 2px, offset: 2px, color: primary}}` / `motion{duration{fast: 150, base: 250, slow: 400}（ms）, ease{standard, emphasized, exit}}` / `hairline: 1px\|0.5px`（默认 1px）/ `notUsed: [{id, note?, css?:{property?, valuePattern?}}]`（形状同 profile-2 的 `meta.notUsed`；Quilt 内置七个 `id` 有现成的类名级 lint：`gradient` / `text-shadow` / `glow` / `colored-shadow` / `backdrop-blur` / `nested-card` / `shadow`，其余带 `css` 的条目按属性名（忽略厂商前缀，`-webkit-backdrop-filter` 算 `backdrop-filter`）与值模式（不区分大小写）查内联 `style` 与任意值类，口径同 profile-2 §10.3）/ `categories{typography, fontWeight, color, space, radius, elevation, state, motion, hairline, typographyDisplay, breakpoint, zIndex, material, dataViz}`（14 类，每类 `{status: present|notApplicable|missing, reason?}`，键与判定同 profile-2 `meta.categories`；样例页显示为「有值 / 不适用 / 缺」。种子派生的设计系统：`breakpoint` 与 `zIndex` 为 notApplicable（`ADR-025` ⑧），`typographyDisplay` 与 `material` 未在 `token_ext` 里给出时为 notApplicable，`dataViz` 为 missing，其余 present）；v0.85 前的行没有这些字段，由启动回填按行里存着的输入重算补齐（§25）；按 Google DESIGN.md 规范 front matter | px / em / ms | 否 |
+| token | `tokens` | `tokens` | jsonb | 是 | 由种子色、`palette`、字体、圆角档与 `token_ext` 算出的成品，读的人不必知道来源。v1.57 多一个可选键 `globalCss`：DESIGN.md 里 `css global` 代码块拼成的全局样式，写设计系统时抽出（`ADR-005` v1.57），契约返回的 `tokens` 不带它。v0.85（`ADR-025`）形状：`colors{29 键}`（26 键 + `surfaceSunken / surfaceRaised / surfaceOverlay`，派生值取中性色调色板：亮 94 / 100 / 100、暗 4 / 17 / 22；现有 `surface` 亮 99、暗 10 不变）/ `typography{fontFamily, fontSource: google\|system\|url, fontUrl?, weights: number[], scale: Step[], display: Step[]}`（`Step = {key, role, size, lineHeight, tracking, weight?, zh?:{lineHeight?, tracking?, fontFamily?}}`，`size` / `lineHeight` 单位 px、`tracking` 单位 em；默认 `scale` = Tailwind 默认 7 档 xs 12/16、sm 14/20、base 16/24、lg 18/28、xl 20/28、2xl 24/32、3xl 30/36，字距 0、不写字重；默认 `display = []`；默认 `weights = [400,500,600,700]`）/ `spacing{base: 4, rhythm{withinGroup: 8, betweenGroups: 16, section: 32}}`（px，组内 / 组间 / 区块，键名与 profile-2 的 `space.*` 角色一致）/ `radius{sm, md, lg, full, innerMin}`（`innerMin` 默认 4px）/ `elevation{sunken, default, raised, overlay: {surface: 色键, shadow}}`（阴影默认 `none`）/ `state{hover: 0.08, focus: 0.10, pressed: 0.10, dragged: 0.16, disabled: 0.38, focusRing{width: 2px, offset: 2px, color: primary}}` / `motion{duration{fast: 150, base: 250, slow: 400}（ms）, ease{standard, emphasized, exit}}` / `hairline: 1px\|0.5px`（默认 1px）/ `notUsed: [{id, note?, css?:{property?, valuePattern?}}]`（形状同 profile-2 的 `meta.notUsed`；Quilt 内置七个 `id` 有现成的类名级 lint：`gradient` / `text-shadow` / `glow` / `colored-shadow` / `backdrop-blur` / `nested-card` / `shadow`，其余带 `css` 的条目按属性名（忽略厂商前缀，`-webkit-backdrop-filter` 算 `backdrop-filter`）与值模式（不区分大小写）查内联 `style` 与任意值类，口径同 profile-2 §10.3）/ `categories{typography, fontWeight, color, space, radius, elevation, state, motion, hairline, typographyDisplay, breakpoint, zIndex, material, dataViz}`（14 类，每类 `{status: present|notApplicable|missing, reason?}`，键与判定同 profile-2 `meta.categories`；样例页显示为「有值 / 不适用 / 缺」。种子派生的设计系统：`breakpoint` 与 `zIndex` 为 notApplicable（`ADR-025` ⑧），`typographyDisplay` 与 `material` 未在 `token_ext` 里给出时为 notApplicable，`dataViz` 为 missing，其余 present）；v0.85 前的行没有这些字段，由启动回填按行里存着的输入重算补齐（§25）；按 Google DESIGN.md 规范 front matter | px / em / ms | 否 |
 | token 扩展输入 | `tokenExt` | `token_ext` | jsonb | 否 | v0.85（`ADR-025`）：上一行扩展字段的**输入**，顶层键 `typography{weights?, scale?, display?}` / `spacing{rhythm}` / `radius`（精确值，给了就覆盖圆角档）/ `elevation` / `state` / `motion` / `hairline` / `notUsed`，省略的键取默认；`notUsed` 形状见上一行；`null` = 全部默认。设计系统与设计预设各一列 | — | 否 |
 | 品牌色板 | `palette` | `palette` | jsonb | 否 | `{light:{<tokenKey>:#RRGGBB}, dark?:{…}}`；键取自 token 色键（v0.85 起 29 个），逐键覆盖种子派生值；`null` = 纯派生（v0.35 `REQ-EDIT-005`） | — | 否 |
 | 色板模式 | `colorMode` | `color_mode` | enum | 是 | `light` / `dark`；`palette` 的哪一套生效，默认 `light`（v0.35） | — | 否 |
-| DESIGN.md | `designMd` | `design_md` | text | 是 | ≤ 20 KB；按 google-labs-code/design.md spec 8 章节 | — | 否 |
+| DESIGN.md | `designMd` | `design_md` | text | 是 | ≤ 20 KB；按 google-labs-code/design.md spec 8 章节；语言标 `css global` 的代码块是项目的全局样式（`ADR-005` v1.57） | — | 否 |
 | 组件片段库 | `components` | `components` | jsonb | 是 | `[{name, html, slots[]}]`，名称即白名单 | — | 否 |
 | 设计系统版本 | `version` | `version` | int | 是 | 乐观锁；每次 `API-EDIT-002` +1 | — | 否 |
 | 素材名 | `name` | `name` | string | 是 | ≤ 80 字符，项目内不要求唯一；默认取上传文件名（v0.35 `ENT-Asset`） | — | 否 |
@@ -2501,20 +2512,20 @@ v0.32 本地版没有登录页与授权同意页（`PAGE-LOGIN`、`PAGE-AGENT-CO
 
 `PAGE-FULLVIEW`（`REQ-CORE-050`、`REQ-CORE-051`，路由 `/p/:projectId/view?surface=<端>&screen=<屏>&state=<维度键>:<取值键>,…`）：项目的第二个视图，与画布同一份数据、同一个顶栏（`ADR-042`）。
 入口：顶栏项目切换器与端切换器后面的视图切换「画布 / 全屏」，`⌥F` 来回切；画布上选中一屏时工具栏多一项「全屏看」。切回画布时镜头摆到刚才看的那一屏并选中它。浏览器标签页标题「<屏名> · <项目名> · Quilt」。
-**三栏**：左栏屏目录 240 px、右栏状态栏 280 px，各自可收起，开合记在本机（`quilt:fullview:dir`、`quilt:fullview:states`）；中栏是设备台，输入框缺省停在中栏底边正中，停靠、拖动与收起同画布，记忆单独一份（`quilt:composer:fullview`）。
+**三栏**：左栏屏目录 240 px、右栏状态栏 280 px，各自可收起，开合记在本机（`quilt:fullview:dir`、`quilt:fullview:states`），开合钮常驻工具条两端，图标随开合换。两栏从顶部那一行下面起、浮在设备台上（v1.60，同草稿本的记录栏），开合不改设备台与工具条；桌面端的屏铺得宽，两栏会压住屏的两边，收起即可。输入框缺省停在底边正中，停靠、拖动与收起同画布，记忆单独一份（`quilt:composer:fullview`）；开着的栏真会压住它时才让开（`PAGE-CANVAS`「停靠与收起」）。
 发送同画布（`API-CORE-010`），交给本机会话的一轮不切面板（全屏视图没有本机 agent 面板），只提示投递到了哪个会话。
 **屏目录**（v1.53）：从这一端的入口屏顺着链接（`API-PROTO-001` 的边，取自 `API-CORE-004` 的 `links`）能点到的屏收成一条，排在最上面，只写入口屏的名字。入口屏是这一端最早建的整屏，导出原型的起始屏也是它（`API-PROTO-002`）。
 点这一条打开入口屏；点它右边的展开键列出这些屏，按从入口点过去的步数排、同一步的按画布阅读顺序，点哪屏打开哪屏。展开只记在这一页，刷新回到收起；正看的屏收在里面时这一条整行高亮，展开着时里面那一屏的名字换强调色、不铺底色。入口屏链不到别的屏时不收，照常列。
 从入口点不到的屏按分组分节：节按组里第一屏在画布上的阅读顺序排，「未分组」放最后；节内按画布阅读顺序。两处的变体都缩进跟在默认屏下面；每项一行，只写屏名（路由在设备台上方的工具条里），叠层屏标「叠层」。链接变了目录跟着重排，不自动展开。
 点一项、或焦点在目录里时按 ↑ ↓ 换屏，收着的那一条算一项；每项的「…」里有「改名」与「移到分组…」（选已有的分组或新建一个，`API-CORE-012` 的 `group`），收在那一条里的屏只有「改名」，分组只管点不到的屏。正看的屏在别处被删时跳到同一节的下一屏，那一条也算一节。
-**设备台**：当前屏是预览域的活 iframe，可点可滚，链接走原型播放（`REQ-PROTO-001`），视口按端的设备（手机 390×844、桌面 1280×800）。在中栏里放到能放下的最大、最大 1:1，放不下用 `zoom` 等比缩小、不裁切，与草稿本看板同一个做法（`PAGE-SKETCH`）。
-设备台上方一行工具条：屏名与路由、「选元素」、「版本」、「在画布里看」。出了新版原地换（`quilt:swap`），不重载、不丢滚动位置；端上的维度存过之后同样原地再送一次，页面拿到新的维度（`API-CORE-016` 状态条目）；叠层屏单独打开时底下先垫这一端第一张整屏。
+**设备台**：当前屏是预览域的活 iframe，可点可滚，链接走原型播放（`REQ-PROTO-001`），视口按端的设备（手机 390×844、桌面 1280×800）。设备台是顶部那一行以下、一直到底边的整块区域，四周留 12 px（v1.60），屏在里面居中，放到能放下的最大、最大 1:1，放不下用 `zoom` 等比缩小、不裁切，与草稿本看板同一个做法（`PAGE-SKETCH`）。**输入框浮在设备上**（v1.59）：停在底边、侧边还是收起，都不改设备台与它上方的工具条，可能压住屏的下沿，挪开或收起即可；停在左右边时可用段从顶部那一行下面起，不压工具条；此前设备台的底边停在输入框上方，1440×900 下手机屏只放到 0.71 倍（279×603）。v1.60 之前工具条单占顶栏下面一行、设备台夹在两栏之间，开合屏目录设备横移 126 px、开合状态栏横移 146 px，手机屏 362×784；现在 381×824（0.98 倍）。
+工具条在顶部那一行（v1.60，同草稿本的草稿工具条）：项目切换器那一组 chip 的右边，对着窗口居中，放不下就贴向切换器；窄屏（48rem 以下）单独占顶栏下面的一整行。从左到右是屏目录开合、屏名与路由、「选元素」、「版本」、「在画布里看」、状态栏开合。出了新版原地换（`quilt:swap`），不重载、不丢滚动位置；端上的维度存过之后同样原地再送一次，页面拿到新的维度（`API-CORE-016` 状态条目）；叠层屏单独打开时底下先垫这一端第一张整屏。
 **状态栏**分三节。「这一端」列端上的维度，每个维度一行分段按钮，当前取值高亮；这一屏没写的取值淡显，悬停写「这一屏没写这个取值」；节尾是「加维度」与「让模型建议」（`propose_states`）。
 有屏没写某个维度时，维度下面写「N 屏还没写」与「补上 N 屏」，点了就地换成确认，写明 N 次调用（`API-CORE-006`）；正在改的屏不放进这一轮，就地点名。
 确认后用输入框当前的模型建 `edit_screens`，每轮至多 20 屏，指令是「按这一端的维度「<维度名>」补上各取值下的显示：缺省取值保持现在的样子，其余每个取值用 data-when 写出这一屏该显示什么」。
 「这一页」列这一屏声明的页内状态，同样是分段按钮；节尾「给这一页加状态」把输入框填上「给这一页加一个状态：」并聚焦。「事件」列端上与这一页的事件，每个一枚按钮，点一下播一次。栏底「重置」把全部取值回缺省。
 取值记在地址的 `state` 里：换屏时端上的取值保留、页内状态回缺省；刷新或把地址发给别人，打开即还原。
-**窄窗口**：宽度不到 1100 px 时右栏收成抽屉，设备台工具条多一个「状态」按钮；不到 48rem 时左栏也收成抽屉。
+**窄窗口**：宽度不到 1100 px 时右栏收成抽屉，工具条右端的开合钮换成「状态」；不到 48rem 时左栏也收成抽屉。抽屉的底边停在输入框上方，不被输入框盖住。
 **快捷键**同画布：`⌘E` 选元素、`⌘/` 收起或展开输入框；`⌘K` 跳屏只列屏、不列共享组件，列全部端、按端分节，选了别的端的屏就切过去。
 **协作者**同画布（`PAGE-CANVAS`「协作者」）：头像的提示写他在哪一端、看哪一屏，跟随时切到他看的那一屏。
 
@@ -2522,7 +2533,7 @@ v0.32 本地版没有登录页与授权同意页（`PAGE-LOGIN`、`PAGE-AGENT-CO
 入口：各项目画布的项目切换器菜单顶部固定一条「草稿本」；本页左上角是同一枚切换器 chip，写「草稿本」，菜单里列项目（选一个回到它的画布）与「新建项目…」。
 打开 `/p/<草稿本 id>` 重定向到 `/sketch`；浏览器标签页标题「草稿本 · Quilt」。
 **看板**（v1.16，v1.17）：顶部那一行以下的整块区域；输入框、收起后的胶囊与记录栏都浮在看板上面，停在哪、开没开、收没收起都不改看板（可能压住草稿的一角，挪开或收起即可）。打开的草稿是预览域的活 iframe（可点可滚，链接惰性），在看板里居中，按画框放到能放下的最大、最大 1:1——组件按 `quilt:draft-size` 报的大小，手机页 390×844、桌面页 1280×800 的视口；放不下时等比缩小、不裁切，缩小用 `zoom`、不用缩放变换（理由见 `PAGE-CANVAS`「聚焦屏不走缩放变换」，v1.19）；不提供缩放（与预览页一样按真实尺寸看）。打开着的草稿出了新的一版（改一轮、改一块、回到旧版、本机会话回写）时原地换（v1.18）：父页取新版 HTML 经 `quilt:swap`（`keepScroll`）送进 iframe，与画布的聚焦态热更新同一通道，iframe 不重载、不出骨架与「加载中…」，滚动位置留着，组件按新报的大小重排；设计系统变了（`<head>` 不同）时运行时整份重写，父页收到新的 `quilt:ready` 再把选元素的模式发一次。换画框（手机页 ↔ 桌面页）只改视口，不重载。取不到新版 HTML（签名过期）先重取详情再取一次，仍取不到才整页重载。只有换一张草稿、新草稿第一版落地时才加载。
-草稿工具条（v1.16）在顶部那一行：项目切换器与记录栏开关之间，对着看板居中，毛玻璃；不占看板的高度。左端是名字（点了就地改名，`API-CORE-012`），有写回目标时名字下面一行小字「来自「<项目> · <屏>」」；后面是控件：画框（页面草稿在「手机页 / 桌面页」之间二选一，`API-CORE-012` 的 `frame`；组件草稿不显示——组件与页面不能互相换，v1.17）、「参照」（自由风格，或选一个项目，`API-CORE-012` 的 `refProjectId`，`REQ-CORE-042`）、「选元素」图标开关（`REQ-CORE-045`，悬停或键盘聚焦时出说明）、「版本」（按缩略图列出各版，点「回到这一版」走 `API-CORE-015`）、「写回项目…」（窄屏只留图标）、删除（确认后 `API-CORE-018`，不可恢复）、「收起」。放不下一行时折行，看板跟着下移；窄屏（48rem 以下）它单独占顶部那一行下面的一整行、不折行，放不下的在条里横着滚（滚动条不显示）。
+草稿工具条（v1.16）在顶部那一行：项目切换器与记录栏开关之间，对着看板居中，毛玻璃；不占看板的高度。左端是名字（点了就地改名，`API-CORE-012`），有写回目标时名字下面一行小字「来自「<项目> · <屏>」」；后面是控件：画框（页面草稿在「手机页 / 桌面页」之间二选一，`API-CORE-012` 的 `frame`；组件草稿不显示——组件与页面不能互相换，v1.17）、「参照」（自由风格，或选一个项目，`API-CORE-012` 的 `refProjectId`，`REQ-CORE-042`）、「选元素」图标开关（`REQ-CORE-045`，悬停或键盘聚焦时出说明）、「版本」（按缩略图列出各版，点「回到这一版」走 `API-CORE-015`）、「写回项目…」（窄屏只留图标）、「下载」（图标按钮，`REQ-CORE-053`：建导出作业，chip 写「打包下载」，成功后浏览器存下「<草稿名>.html」；草稿还在出第一版时不可用，悬停写原因）、删除（确认后 `API-CORE-018`，不可恢复）、「收起」。放不下一行时折行，看板跟着下移；窄屏（48rem 以下）它单独占顶部那一行下面的一整行、不折行，放不下的在条里横着滚（滚动条不显示）。
 **快捷键**同画布：`⌘E` 开关「选元素」、`⌘/` 收起或展开输入框；焦点在草稿里时由预览运行时转发，照样能按。
 `⌘Z`（Windows 为 `Ctrl+Z`，v1.25）回到看板上这张草稿的上一版：取当前版的父修订，走「版本」里「回到这一版」同一个接口（`API-CORE-015`，当前版指回它、不多出新版本，提示「已回到第 N 版」），所以连按会沿着改动的来路一版版往回走；当前版是 v1.43 之前回到旧版建出来的（`restore`）时，它的内容就是它的父修订那一版，先退到那一版再取父修订。看板换成上一版之前再按不重复发。焦点在文本框里时 `⌘Z` 留给文本框自己撤销；当前已是第一版时提示「已经是第一版」，这张草稿正在生成或改时提示正在改，都不发请求。
 **选元素**：开着时点草稿里的元素，它被框出、输入框目标区多一枚「<标签>「<文字>」」胶囊（不带草稿名：输入框本来就对着这张草稿，v1.48），动词行写「改这一块」，发送建 `regenerate_subtree`（`API-CORE-006`），输入框里的参考图一起带上（v1.21）；`Esc` 或 × 去掉胶囊回到改整张。
@@ -2654,7 +2665,7 @@ toast 浮在输入框上方（距底 = 输入框实际高度 + 32px，与 `--chr
 松手后屏走 `PATCH /screens/{id}`、组件走 `PATCH /components/{id}`，本地先行与在途坐标同单张拖动，**等全部 PATCH 有结果再决定**：全成功即止；任一失败 toast `位置保存失败：<名> 没挪过去，再拖一次` 并重取，失败的坐标交还服务端、成功的不回滚（口径同排列）。
 位置撤销栈的每一步同时记屏与组件，`⌘Z` 整组还原（toast「已撤销移动」）。**画布选中与输入框目标是两个状态**（v0.31）：选中变化（点屏、加选、框选、`⌘A`）同步写入目标标签并清掉锚点，但清空选中（点空白、`Esc`）不动目标标签；目标标签只经标签 × 与「清空」减少。
 发送时目标作为 `targetScreenIds` 传给 `API-CORE-010`（契约上限 20 屏，超出时只取前 20 并在输入框提示）。**造完自动选中新屏**：`generate` 作业成功后新屏成为选中集合与目标，追加指令时直接是改——**只在目标为空时接管**（v0.38）：一批屏在造、同时手动选了另一张屏要改是 `REQ-CORE-020` 的主场景，这一落地把药丸换成新屏就等于把用户写好的指令改投到刚造出来的屏上；目标标签本就是权威状态（点空白 / `Esc` 都不动它），设过目标就是明确意图。
-工具栏中「修订」「设为样板」只在恰好选中一屏时出现（修订链是单屏概念），「删除」与「接上跳转」对选中的全部屏生效——前者在确认框里点明屏数，后者未选中时退化为作用于这一端的全部屏（v1.03 起超过 20 屏分批发出，每批一个作业；此前只取最早的 20 屏、其余静默跳过）。**多选排列**（v0.34 `REQ-CORE-018`）：选中 ≥ 2 屏且未聚焦、未开选择元素模式、**未在就地展开候选**时，画布顶部出现排列条（`role=toolbar`，`data-testid=arrange-bar`）：屏数、六个对齐图标按钮（`arrange-left / hcenter / right / top / vcenter / bottom`）、分隔、两个等距图标按钮（`arrange-hspace / vspace`，选中不足 3 屏时 `aria-disabled` 并在提示里写「至少选 3 屏」）；提示浮在按钮下方。**候选就地展开时整条让位**（v0.38）：每格上方的动作胶囊与它争同一条横带（实测排列条 y 64~106、胶囊 y 74~106），而排列条在上面——不让位就会把「收起」点成「右对齐」并把新位置落库，用户点一下丢了整批摆位。**横向落点在可用区内居中、右端避让右侧浮层**（左右都给值 + 自动外边距，不必知道条宽；右端留 `--chrome-right`，它含工具栏与滑出面板）：面板层级更高且不避让，写死视口居中时窄视口下右端的等距按钮会钻到面板底下点不着；左侧只有小地图（v0.61，顶栏下方左上角）与它同一条横带：排列条层级高于小地图，窄视口下两者相交时排列条盖在小地图的右上一角上，而不是被小地图盖住屏数与前两个对齐键（v0.78）——排列条只在多选期间出现，此时它是更要紧的那一个。
+工具栏中「修订」「设为样板」只在恰好选中一屏时出现（修订链是单屏概念），「删除」与「接上跳转」对选中的全部屏生效——前者在确认框里点明屏数，后者未选中时退化为作用于这一端的全部屏（v1.03 起超过 20 屏分批发出，每批一个作业；此前只取最早的 20 屏、其余静默跳过）。**多选排列**（v0.34 `REQ-CORE-018`）：选中 ≥ 2 张卡（屏或组件卡，v1.58 起组件卡也算）且未聚焦、未开选择元素模式、**未在就地展开候选**时，画布顶部出现排列条（`role=toolbar`，`data-testid=arrange-bar`）：计数（只选屏「N 屏」、只选组件卡「N 个组件」、混选「N 项」）、六个对齐图标按钮（`arrange-left / hcenter / right / top / vcenter / bottom`）、分隔、两个等距图标按钮（`arrange-hspace / vspace`，选中不足 3 张时 `aria-disabled` 并在提示里写「至少选 3 屏」「至少选 3 个组件」或「至少选 3 项」）；提示浮在按钮下方；成功提示用同一个说法（「已对齐 2 个组件」）。组件卡按画布上画出来的框参与排列（v1.58）：宽高取预览页量到的根元素框，与框选、适配视图同一份，还没量到时按紧凑占位算。**候选就地展开时整条让位**（v0.38）：每格上方的动作胶囊与它争同一条横带（实测排列条 y 64~106、胶囊 y 74~106），而排列条在上面——不让位就会把「收起」点成「右对齐」并把新位置落库，用户点一下丢了整批摆位。**横向落点在可用区内居中、右端避让右侧浮层**（左右都给值 + 自动外边距，不必知道条宽；右端留 `--chrome-right`，它含工具栏与滑出面板）：面板层级更高且不避让，写死视口居中时窄视口下右端的等距按钮会钻到面板底下点不着；左侧只有小地图（v0.61，顶栏下方左上角）与它同一条横带：排列条层级高于小地图，窄视口下两者相交时排列条盖在小地图的右上一角上，而不是被小地图盖住屏数与前两个对齐键（v0.78）——排列条只在多选期间出现，此时它是更要紧的那一个。
 48rem 以下面板改成叠在画布上、可用区不再为它让位，这一档面板开着时整条隐藏。**键盘按工具条模式**（`INT-002`，与右侧工具栏同一套）：8 个按钮 roving tabindex（同一时刻只有停靠项进 Tab 序），方向键在组内移动并环绕、`Home` / `End` 跳两端，点击与获焦都同步停靠点。
 对齐按选中集合的外接框算：左对齐 = 全部 `x` 取最小 `x`，右对齐 = 右缘对齐最大右缘，水平居中 = 中心对齐外接框中心，上 / 下 / 垂直居中同理；等距保住最左 / 最上与最右 / 最下两屏，中间按间隙均分（间隙可为负）。
 先改本地状态再逐屏 `PATCH /screens/{id}` 位置（只发位置变了的屏），**等全部 PATCH 有结果再决定**（先回来的旧快照会盖掉后落地的那几条写入）：全成功即止；任一失败 toast `位置保存失败：<屏名> 没排上，再点一次对齐` 并重取，失败那几屏的坐标交还服务端、成功的仍归本地（不回滚已落库的屏）。**刚写出去的坐标在服务端回声之前归本地**：项目事件流每来一条事件就整体重取，那次 GET 可能早于排列发出、晚于它落地才回来，旧快照整份写进详情就把位置顶回去且此后无人纠正；按屏记一份「在途坐标」，响应里与本地一致（或该屏已不在响应里）即出栈，其余用本地值覆盖响应——只护坐标，截图就绪、新屏这些更新照常生效。
@@ -2684,7 +2695,7 @@ toast 浮在输入框上方（距底 = 输入框实际高度 + 32px，与 `--chr
 品牌色板与素材（v0.35 `REQ-EDIT-005` / `REQ-CORE-019`）：色板区在种子色下面多一行**来源**——「种子派生」或「品牌色板（N 键覆盖）」，展开是 26 个 token 色键的色块表（`data-testid=palette-grid`），每键标出当前值与来源，可就地改一个键的 hex，也可「清空品牌色板」回到纯派生；有暗色色板时多一个 `亮 / 暗` 段控（`palette-mode`），切换即换一套 token。
 字体一栏（v0.44）是族名输入框（`ds-font`，附候选清单）加来源三段控「Google / 本机字体 / 自定义链接」（`ds-font-source`），选自定义链接时多一行样式表地址（`ds-font-url`）；来源为链接却没填地址时就地报错、不提交。
 色板改动与种子色改动同路：落 `API-EDIT-002` 后问一次「回刷所有屏？」，确认走 `apply_design_system`（确定性、零 LLM）。
-这一问是**保存成功后弹出的对话框**（v0.38，`data-testid=ds-apply-ask`，两个按钮：「以后再说」与「回刷 N 屏」`ds-apply-confirm`；项目一张屏都没有时不问。**只有改到 token 的那几项才问**（种子 / 字体 / 圆角 / 色板 / 模式，v0.39）——`designMd` 只进生成 prompt、不进烤好的 HTML，为它回刷产出的是逐字节相同的新修订加 N 次截图。
+这一问是**保存成功后弹出的对话框**（v0.38，`data-testid=ds-apply-ask`，两个按钮：「以后再说」与「回刷 N 屏」`ds-apply-confirm`；项目一张屏都没有时不问。**只有改到 token 的那几项才问**（种子 / 字体 / 圆角 / 色板 / 模式，v0.39；DESIGN.md 里 `css global` 块的内容，v1.57）——`designMd` 的其余部分只进生成 prompt、不进烤好的 HTML，为它回刷产出的是逐字节相同的新修订加 N 次截图。
 关掉后焦点还给「保存」，但保存成功后它已变成原生 `disabled`、`focus()` 会静默失败把焦点丢到 `body`，所以兜底落到「回刷所有屏」）——面板内插一条会把用户刚点的「保存」挤走（`RESP-010`），面板滚到底时那一问还可能不在视野里。**有未保存改动时「回刷所有屏」不可点**并写明「先保存——回刷用的是已保存的那份设计系统」，版本行同时标「· 有未保存改动」：回刷作业只带 `screenIds`，worker 读的是库里那份，改了没存就回刷等于拿旧值刷一遍。**未保存的改动按项目留在本页内存里**（v0.78；种子 / 字体与来源 / 圆角 / 色板与模式 / DESIGN.md / 应用简介 / 一句话指令）：关面板、切到别的面板、切项目再回来都还在，刷新页面才丢；有未保存改动时「保存」旁多一个「放弃改动」，一键把「保存」管的那几格（种子 / 字体与来源 / 圆角 / 色板与模式 / DESIGN.md）回到已保存的那份；应用简介有自己的「保存简介」，一句话指令不是设计系统的值，两者都不动。
 保存成功后这几格一律取服务端回来的值，规范化后与原值相同时也一样（种子色转大写、字体名去首尾空格；版本照样 +1），版本行随之不再标「有未保存改动」。
 判断有没有改动、要不要问「回刷所有屏？」、已保存的那份变了时哪格算动过，都先按保存时的同一规则规范化再比（v0.83：种子色不分大小写、字体族名与样式表地址去首尾空格）——只差这些的值保存出去也是同一份，不标「有未保存改动」、「保存」不亮，跟着别的改动一起保存时也不因它问回刷（此前 `#3b5bdb` 对已保存的 `#3B5BDB` 算改动，保存后照样弹「回刷所有屏？」）。
@@ -2933,9 +2944,9 @@ favicon 用品牌的网站图标：小尺寸符号（由完整符号按 16 px �
 
 **作业失败文案**（v0.74）：出自 `@quilt/core` 的 `failureText`，写在失败的作业 chip 上（v1.17 起作业失败不再弹提示条：chip 留到用户关掉，再弹一条是同一件事说两遍）。
 它有中文与英文两版（v1.20 `REQ-CORE-046`，末位参数 `locale`，缺省中文）：画布与草稿本按当前界面语言算；服务端写进助手消息的那份按作业的 `input.locale`，没有时中文。下面的说法以中文为准，英文逐条对应。
-开头按作业种类写「造屏失败 / 改屏失败 / 改组件失败 / 重做这一块失败 / 回刷失败 / 提炼约定失败 / 导出失败 / 写入失败 / 回答失败」；原因按 `errorClass`——`provider` 从报文里取 HTTP 状态码说「通道的 Key 被拒绝（HTTP 401）」「通道限流（HTTP 429）」「模型服务暂时不可用（HTTP 503）」「通道拒绝了这次请求（HTTP 400）」，取不到状态码说「连不上模型通道或它没有回应」，输出到上限被截断说「模型这次要写的内容超过了单次输出上限，结果不完整，没有保存」、下一步「把这次的要求拆成几次发」（v0.90，先于状态码判断：报文里的上限数字可能恰好是三位数）；`timeout` 说「超过时限没做完」；`validation` / `lint` / `system` / `agent` 用中文原因，流水线里的英文内部原因先译成中文（`revision conflict` →「这一屏在作业跑的时候被改过」、`route already exists` →「这个路由已经有屏了」…），译不了的不外露；有已落地的屏时补「已保留 N 屏」。
+开头按作业种类写「造屏失败 / 改屏失败 / 改组件失败 / 重做这一块失败 / 回刷失败 / 提炼约定失败 / 导出失败 / 写入失败 / 回答失败」，草稿本里下载草稿（`REQ-CORE-053`）失败写「下载失败」；原因按 `errorClass`——`provider` 从报文里取 HTTP 状态码说「通道的 Key 被拒绝（HTTP 401）」「通道限流（HTTP 429）」「模型服务暂时不可用（HTTP 503）」「通道拒绝了这次请求（HTTP 400）」，取不到状态码说「连不上模型通道或它没有回应」，输出到上限被截断说「模型这次要写的内容超过了单次输出上限，结果不完整，没有保存」、下一步「把这次的要求拆成几次发」（v0.90，先于状态码判断：报文里的上限数字可能恰好是三位数）；`timeout` 说「超过时限没做完」；`validation` / `lint` / `system` / `agent` 用中文原因，流水线里的英文内部原因先译成中文（`revision conflict` →「这一屏在作业跑的时候被改过」、`route already exists` →「这个路由已经有屏了」…），译不了的不外露；有已落地的屏时补「已保留 N 屏」。
 `needs outer element`（v1.50，只改选中的几块时指令要动它们外面一层）说「要改的是它外面那一层，只改选中的这块做不到」，下一步写「按 Shift+↑ 选到外层再说一遍」；模型通道判的 `validation` 与本机会话报的 `agent` 是同一句。
-最后给下一步：稍后点「重试」、换一个通道、到「设置 → 生成通道」检查 Key 或重新验证、减少屏数版数、换个说法；「重试」只给能原样重试的四类（造屏、改屏、改组件、聊天，`API-CORE-034`），其余几类写各自再发一次的入口（「在检查器里再点一次「重生成这块」」「到设计系统面板再回刷一次」「到设计系统面板再发一次」「再点一次工具栏的「导出原型」」「让本机会话再写一次」），chip 上也只有 ×（v1.17）。
+最后给下一步：稍后点「重试」、换一个通道、到「设置 → 生成通道」检查 Key 或重新验证、减少屏数版数、换个说法；「重试」只给能原样重试的四类（造屏、改屏、改组件、聊天，`API-CORE-034`），其余几类写各自再发一次的入口（「在检查器里再点一次「重生成这块」」「到设计系统面板再回刷一次」「到设计系统面板再发一次」「再点一次工具栏的「导出原型」」「再点一次草稿工具条的「下载」」「让本机会话再写一次」），chip 上也只有 ×（v1.17）。
 供应商原始报文与英文内部原因不进文案，留在作业 `output.message`（`API-CORE-007` / `quilt.get_job` 可查；通道本身的错误在设置页重新验证时也会显示）。
 
 v0.32 删除：`/errors/unauthorized`、`/errors/token-expired`（无登录）、`/errors/task-finished`、`/errors/lease-expired`（无派活任务）、`/errors/quota-exceeded`（无硬上限）。
@@ -3098,7 +3109,7 @@ v0.32 删除：`/errors/unauthorized`、`/errors/token-expired`（无登录）�
 | sharp（libvips，随 npm 装各平台的预编译包，v1.27 `ADR-037`） | 截图编码成无损 WebP | 本机 | 单张 ≤ 10 s；编码失败重试 2 次 | 这张截图缺失，`screenshot.retry` 补 | 装不上 sharp 时启动日志说明，截图改用浏览器自带的无损 WebP 编码，只为截图照常可用：它压得很弱，简单的屏上甚至比 PNG 还大 |
 | Tailwind Play CDN、lucide、Google Fonts | 预览 HTML 内联依赖 | 第三方，无 SLA | 浏览器默认；截图浏览器在进程内缓存取到过的（v0.93，见上一行）。v1.06：Tailwind Play（钉 3.4.17）与 lucide（钉 1.55.0，此前是 `@latest`）的副本放在仓库 `packages/core/vendor`（来源与 sha256 见同目录 README）：预览域经 `/vendor/<带版本的文件名>` 下发并在 `/p/`、`/c/` 下发时把这两个 `<script src>` 换过去（存量修订里没钉版本的写法也换），截图直接用副本应答，导出内联副本；修订 HTML 里仍写钉死版本的外网地址，导出件与单独打开的屏照样能用。Google Fonts 与屏自带的库仍走外网 | 预览样式退化 | M2 起 prelude 内联预编译 Tailwind 子集（见 §28 风险）。v0.85：样例页文档不用 Tailwind；样例页单文件导出（P3）按 Google Fonts css2 接口的 `text=` 参数取实际用到的字符子集、base64 内联，取不到时回落 `system-ui` 并在导出件里标注 |
 | Claude Code CLI / Codex CLI（用户本机） | `runner=agent` 作业的执行者（Codex 自 v0.68：`codex queue` 投递、Codex 线程库只读列线程）；也可作为 MCP 客户端主动接入；`codex exec --json --ephemeral` 是「本机 Codex 订阅」通道的驱动（不在用户的 Codex 历史里留会话） | 用户环境 | agent 作业 30 min | 通道不可用（标出、给安装步骤） | 云端模型通道始终可用 |
-| Claude Agent SDK（`@anthropic-ai/claude-agent-sdk`，拉起 SDK 自带的 Claude Code 子进程，不是用户本机装的 `claude`；登录态与本机共用） | `kind=chat` 作业的 agent 回路（v0.45）：工具调用循环、会话记忆（`~/.claude/projects/` 下的会话文件）、自动压缩；同时是「本机 Claude 订阅」通道的驱动。作模型通道时（v1.05）每次调用在空的临时目录里跑、`persistSession: false`、`autoMemoryEnabled: false`：不注入任何仓库的 auto-memory、用户邮箱与 git 环境，也不在 `~/.claude/projects/` 留会话（此前继承 API 进程的工作目录 `apps/api`，每次出屏都带上这个仓库的开发笔记，该目录下积了 464 个会话文件） | 本机；自带的 Claude Code 版本跟 SDK 版本走（SDK 0.3.283 带 2.1.283），随 Quilt 的依赖升级，用户 `claude update` 改变不了它——新模型会要求更高的 Claude Code（Opus 5.5 要 ≥ 2.1.280，v0.71 起依赖 ≥ 0.3.283） | 聊天单轮按 `estimateJob(chat)` 伸缩（11 min）、不重试；作模型通道时同上一行（429 / 5xx 重试 2 次） | 作业失败 `errorClass=provider` / `timeout`，消息为 API 原文；API 报错（模型不受支持、额度用完、过载）时 SDK 的 result 仍是 `subtype=success`、只在 `is_error` / `api_error_status` 上标出，驱动与聊天回路都按失败处理（v0.71），通道验证同样报失败；`resume` 失败静默新开会话。作模型通道时，输出超过单次上限由 SDK 自带的 Claude Code 发「接着写」续上（最多 3 次），`result` 只装最后一段，驱动取这一轮所有回答的文字按序拼接（v0.90），接缝处偶尔丢一个空白字符；续写用尽仍超限时 SDK 报 `is_error`，按失败处理 | 无：聊天只有这一条路（Gemini / OpenAI 兼容通道不能聊，`REQ-CORE-023`） |
+| Claude Agent SDK（`@anthropic-ai/claude-agent-sdk`，拉起 SDK 自带的 Claude Code 子进程，不是用户本机装的 `claude`；登录态与本机共用） | `kind=chat` 作业的 agent 回路（v0.45）：工具调用循环、会话记忆（`~/.claude/projects/` 下的会话文件）、自动压缩；同时是「本机 Claude 订阅」通道的驱动。作模型通道时（v1.05）每次调用在空的临时目录里跑、`persistSession: false`、`autoMemoryEnabled: false`：不注入任何仓库的 auto-memory、用户邮箱与 git 环境，也不在 `~/.claude/projects/` 留会话（此前继承 API 进程的工作目录 `apps/api`，每次出屏都带上这个仓库的开发笔记，该目录下积了 464 个会话文件） | 本机；自带的 Claude Code 版本跟 SDK 版本走（SDK 0.3.283 带 2.1.283），随 Quilt 的依赖升级，用户 `claude update` 改变不了它——新模型会要求更高的 Claude Code（Opus 5.5 要 ≥ 2.1.280，v0.71 起依赖 ≥ 0.3.283） | 聊天单轮按 `estimateJob(chat)` 伸缩（11 min）、不重试；作模型通道时同上一行（429 / 5xx 重试 2 次） | 作业失败 `errorClass=provider` / `timeout`，消息为 API 原文；API 报错（模型不受支持、额度用完、过载）时 SDK 的 result 仍是 `subtype=success`、只在 `is_error` / `api_error_status` 上标出，驱动与聊天回路都按失败处理（v0.71），通道验证同样报失败；`resume` 失败静默新开会话。作模型通道时，输出超过单次上限由 SDK 自带的 Claude Code 发「接着写」续上（最多 3 次），`result` 只装最后一段，驱动取这一轮所有回答的文字按序拼接（v0.90），接缝处偶尔丢一个空白字符；续写用尽仍超限时 SDK 报 `is_error`，按失败处理。本机有多个 Claude 账号时（v1.56），`.env` 设 `QUILT_CLAUDE_PROFILE_PICKER` 为一个挑账号的程序：每次调用前跑 `<程序> env`，它在 stdout 给 `{ profile, env }`，`env` 是那个账号完整的环境变量（配置目录、网关地址与密钥、出口代理），这次调用就用它；撞额度（`api_error_status=429`）时跑 `<程序> exhausted <profile>`（stdin 给报错原文）记下，再问一次、换下一个账号重跑，问回已经试过的账号才按上面报失败。模型通道与聊天回路都这样换；聊天换账号后 `resume` 同一会话，会话文件不在新账号下就照上面新开。没设时用 API 进程自己的环境 | 无：聊天只有这一条路（Gemini / OpenAI 兼容通道不能聊，`REQ-CORE-023`） |
 
 v0.32 删除的依赖：Resend（无登录邮件）、pg-boss（进程内队列）、托管 PostgreSQL / S3 / CDN（改为 SaaS 阶段的可选插口）、Claude Code Channels（伴侣删除）。本地版没有可用性 SLO——进程在用户机器上，作业成功率目标 95% 仍按 §3 采集。
 
@@ -3182,6 +3193,11 @@ v0.32 删除：`agent_task.expire` / `agent_task.lease_expire`（无派活任务
     Play CDN 默认 `darkMode: 'media'`，模型给品牌 logo 写 `dark:hidden` / `hidden dark:block` 两版时，亮色项目在暗色系统的浏览器里打开交互态，白色 logo 落在白底侧栏上，而截图浏览器是亮色偏好、截出来是黑色 logo，同一屏两个样子（暗色项目则反过来，截图错）。
     v0.89 之前写入的修订 `<head>` 里还是默认写法：预览下发与截图时按修订自己 `:root` 里的底色 / 正文色补上同样的两处，不重写修订。
     考虑过让画布给 iframe 设 `color-scheme`：实测 Edge 154 里 iframe 的 `prefers-color-scheme` 只跟浏览器偏好走，不跟嵌入它的元素，行不通
+  - **v1.57 修订（全局样式块）**：DESIGN.md 里语言标 `css global` 的代码块是项目的全局样式。写设计系统的四条路径（`API-EDIT-002`、套用预设、带预设建项目、语义色回填）把这些块按出现顺序拼起来存进 `tokens.globalCss`，`</style` 改写成 `<\/style`；prelude 在 token 的 `:root` 样式之后输出 `<style data-quilt-global>`，导出件的文件头把它放在内联的 Tailwind 样式之前。
+    Tailwind Play 的样式在运行时追加到 `<head>` 末尾，同权重时 Tailwind 工具类盖过全局样式；导出件保持同一顺序。
+    组件卡每次打开现拼 prelude，保存后就生效；屏的 prelude 在写入时烤进修订，已有屏回刷才带上，所以面板里这块变了也问「回刷所有屏？」。契约返回的 `tokens` 去掉 `globalCss`：DESIGN.md 原文里已经有这段，不重复占 agent 的上下文。
+    起因：共享组件按 lint 不带 `<style>`，项目自己的类与变量（图表色、图标遮罩、字阶类）只能每屏各放一份；组件卡只有 prelude 加组件本身，引用这些变量的 SVG 填充退回黑色、图标画不出来。色板只收 26 个固定色键，放不进这些变量。
+    不另开一列存样式：放在 DESIGN.md 里，预设、契约与 MCP 的现有字段都已带上，不用迁移。
   - Consequences：需要维护组件片段库与 lint 规则；主题变更必须显式回刷（`apply_design_system`）。
     M0 实证补充：lint 规则集 = 单根 / 无 script / 无 style / 禁裸 hex / 禁 arbitrary value / 禁默认调色板类 / 禁内联 style / 链接只指向应用路由（`href` / `data-href` / `form action` 同规）/ 表单必须带应用路由 `action`（v0.6 增，`form-action`）；claude-sonnet-5 在此契约下首次通过率 65%→100%，差距全部来自「进度条/图表宽度」这一类没有 token 安全写法的需求——**契约必须为每类常见几何需求给出配方**（分数宽度、sticky TabBar），而不是只列禁令；自动修复一回合可把剩余违规全部消掉。
   - v0.85 修订（`ADR-025`）：「token 由服务端注入 prelude、模型只引用变量」的范围从颜色与圆角扩到字阶逐档、间距语义、层级阴影、状态层、动效与发丝线；lint 增三条偏离规则（仍只记录、不拦写入）。决策硬核不变。
@@ -3727,6 +3743,18 @@ v0.32 删除：`agent_task.expire` / `agent_task.lease_expire`（无派活任务
   When 再点「排成一行」
   Then 三屏 y 都是 −80，x 依次为 1900、2370、2840（屏宽 390 + 间距 80）
   And ⌘Z 后回到一列，toast「已撤销排列」
+
+场景: 屏与组件卡一起排列 (REQ-CORE-018 / v1.58)
+  Given 画布上有 1 张手机屏在 (0, 0)，组件卡 Tab Bar 在 (600, 300)、Header Bar 在 (1200, −200)
+  When ⌘A 全选
+  Then 排列条出现，计数写「3 项」
+  When 点「上对齐」
+  Then 三张卡的 y 都是 −200，toast「已对齐 3 项」
+  When 只选两张组件卡
+  Then 计数写「2 个组件」，等距不可用并写「至少选 3 个组件」
+  When 点「下对齐」
+  Then 两张组件卡按画布上量到的高度下边齐平（Header Bar 比 Tab Bar 矮，它的 y 往下挪），toast「已对齐 2 个组件」
+  And ⌘Z 后两张组件卡的 y 回到 −200，toast「已撤销对齐」
 
 场景: ⌘K 跳屏、屏列表筛选与小地图 (REQ-CORE-024 / v0.61)
   Given 项目有 4 屏（其中 /cart 有断链、/orders 有 2 版待选），画布镜头停在离 /orders 很远的位置
@@ -4406,6 +4434,21 @@ v0.32 删除：`agent_task.expire` / `agent_task.lease_expire`（无派活任务
   Given 勾选的 3 张里有 1 张在另一个标签页开始改
   When 确认搬进
   Then 被拒并点名那一张，3 张都还在草稿本里
+
+场景: 下载一张页面草稿 (REQ-CORE-053)
+  Given 草稿本里有一张桌面页草稿「落地页」，先引一个外部脚本库、再写一段用它的脚本
+  When 在草稿工具条点「下载」
+  Then 浏览器存下「落地页.html」；双击打开，外部库加载完后那段脚本照常执行
+  And 断开网络再打开，样式与图标照常
+
+场景: 下载一张组件草稿 (REQ-CORE-053)
+  Given 一张组件草稿「播放器控制条」
+  When 下载后打开
+  Then 控制条居中显示在页面正中，四周留白
+
+场景: 还在出第一版的草稿 (REQ-CORE-053)
+  Given 一张新草稿还在出第一版
+  Then 工具条的「下载」不可用，悬停写原因；经 MCP 对它建导出作业得到 409 /errors/screen-busy
 ```
 ## 20. 埋点 / 分析事件
 

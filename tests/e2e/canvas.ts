@@ -1155,6 +1155,54 @@ await step('TC-CORE-164', '1', async () => {
   return `拖宽、对边不动、Esc 撤回、键盘与双击复位、下限 384 都对`;
 });
 
+// ---------- TC-CORE-193 屏与组件卡一起排列（v1.58，REQ-CORE-018） ----------
+const mix = seedProject('ArrangeMix', '--device', 'mobile', '--screens', '1', '--no-shot');
+const mixScreen = mix.screens[0].id;
+await apiJson(`/v1/screens/${mixScreen}`, { method: 'PATCH', body: JSON.stringify({ x: 0, y: 0 }) });
+const mixTab = await addComponent(mix.projectId, 'Tab Bar', '<nav class="h-16 grid grid-cols-3 bg-surface border-t border-outline-variant"><span class="grid place-items-center">A</span><span class="grid place-items-center">B</span><span class="grid place-items-center">C</span></nav>', 600, 300);
+const mixHead = await addComponent(mix.projectId, 'Header Bar', '<header class="h-14 flex items-center px-4 bg-surface border-b border-outline-variant"><span class="font-semibold">Header</span></header>', 1200, -200);
+const mixPos = async () => {
+  const d = (await apiJson<{ screens: { id: string; x: number; y: number }[]; components: { id: string; x: number; y: number }[] }>(`/v1/projects/${mix.projectId}`)).body;
+  return Object.fromEntries([...d.screens, ...d.components].map((e) => [e.id, e]));
+};
+
+await step('TC-CORE-193', '1', async () => {
+  // 1 ⌘A 选中一屏 + 两张组件卡：排列条写「3 项」；上对齐后三张卡 y 都到 −200（屏与组件各走自己的 PATCH）
+  const page = await open(mix.projectId, { view: { x: 200, y: 250, zoom: 0.5 } });
+  await page.locator('[data-testid="component-card"][data-ready]').nth(1).waitFor({ timeout: 20000 });
+  const bar = page.getByTestId('arrange-bar');
+  await blur(page);
+  await page.keyboard.press('ControlOrMeta+a');
+  await bar.waitFor({ timeout: 3000 });
+  expect((await bar.innerText()).includes('3 项') && (await bar.getByRole('button').count()) === 10, `① 排列条应有「3 项」与 10 个按钮：${await bar.innerText()}`);
+  await bar.getByTestId('arrange-top').click();
+  await page.getByText('已对齐 3 项').first().waitFor({ timeout: 3000 });
+  await eventually(async () => { const p = await mixPos(); expect([mixScreen, mixTab, mixHead].every((id) => p[id].y === -200), `① 上对齐后 y：${[mixScreen, mixTab, mixHead].map((id) => p[id].y)}`); });
+  // 2 只选两张组件卡：计数「2 个组件」，等距不可用并写「至少选 3 个组件」
+  const tab = page.locator('[data-testid="component-card"][data-name="Tab Bar"]');
+  const head = page.locator('[data-testid="component-card"][data-name="Header Bar"]');
+  await tab.locator('.gesture').click();
+  await head.locator('.gesture').click({ modifiers: ['Shift'] });
+  await eventually(async () => expect((await bar.innerText()).includes('2 个组件') && (await bar.getByTestId('arrange-hspace').getAttribute('aria-disabled')) === 'true' && (await bar.innerText()).includes('至少选 3 个组件'), `② 只选两张组件卡时：${await bar.innerText()}`));
+  // 3 下对齐：按量到的高度对齐下边——两张卡在屏幕上的下边齐平，落库的 y + 高也相等
+  const zoom = (await world(page)).zoom;
+  const h = { tab: (await tab.boundingBox())!.height / zoom, head: (await head.boundingBox())!.height / zoom };
+  await bar.getByTestId('arrange-bottom').click();
+  await page.getByText('已对齐 2 个组件').first().waitFor({ timeout: 3000 });
+  await eventually(async () => {
+    const p = await mixPos();
+    expect(Math.abs(p[mixTab].y + h.tab - (p[mixHead].y + h.head)) <= 1 && p[mixHead].y !== -200, `③ 下对齐后落库：Tab Bar y ${p[mixTab].y} + ${h.tab}，Header Bar y ${p[mixHead].y} + ${h.head}`);
+  });
+  const tb = (await tab.boundingBox())!; const hb = (await head.boundingBox())!;
+  expect(Math.abs(tb.y + tb.height - (hb.y + hb.height)) <= 1, `③ 两张卡在屏幕上的下边没对齐：${tb.y + tb.height} / ${hb.y + hb.height}`);
+  // 4 ⌘Z：两张组件卡回到对齐前（y 都是 −200），提示「已撤销对齐」
+  await blur(page);
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.getByText('已撤销对齐').first().waitFor({ timeout: 3000 });
+  await eventually(async () => { const p = await mixPos(); expect(p[mixTab].y === -200 && p[mixHead].y === -200, `④ 撤销后 y：${p[mixTab].y} / ${p[mixHead].y}`); });
+  return `⌘A「3 项」上对齐三张到 −200；两张组件卡「2 个组件」、等距不可用；下对齐按量到的高 ${h.tab} / ${h.head} 齐下边；⌘Z 还原`;
+});
+
 await (ctx as BrowserContext | null)?.close().catch(() => {});
 const counts = summary();
 await browser.close();

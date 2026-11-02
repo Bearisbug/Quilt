@@ -112,7 +112,7 @@ function describeJob(input: CreateJobInput): string | null {
       ? tr('把最新设计系统回刷到所有屏', 'Re-apply the latest design system to all screens')
       : tr(`把最新设计系统回刷到 ${input.input.screenIds.length} 屏`, `Re-apply the latest design system to ${countEn(input.input.screenIds.length, 'screen')}`);
     case 'propose_design_system': return tr(`提炼设计系统约定：${input.input.instruction}`, `Distill design system conventions: ${input.input.instruction}`);
-    case 'export_prototype': return tr('导出单文件原型', 'Export a single-file prototype');
+    case 'export_prototype': return input.input.screenId ? tr('下载草稿', 'Download the draft') : tr('导出单文件原型', 'Export a single-file prototype');
     case 'propose_states': return tr('建议这一端的状态', 'Suggest states for this surface');
     case 'edit_screens': {
       const n = input.input.screenIds.length;

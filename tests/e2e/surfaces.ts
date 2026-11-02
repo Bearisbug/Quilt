@@ -418,8 +418,10 @@ await step('TC-CORE-172', async () => {
   await cam.snap('FLOW-FULLVIEW/S4', 'tap', `[data-dir-item="${ids.settings}"]`);
   await wp.keyboard.press('ArrowUp');
   await eventually(async () => expect(param('screen', wp) === ids.search, 'S4 按 ↑ 应到搜索'), 5000, 100);
-  // S5 页面里点底栏「首页」，跳到首页；再点第一条笔记到详情
+  // S5 页面里点底栏「首页」，跳到首页；再点第一条笔记到详情。输入框浮在设备上、压着底栏（v1.59），先按 ⌘/ 收起，点完再展开
   let f = await deviceFrame(wp);
+  await wp.keyboard.press('ControlOrMeta+Slash');
+  await wp.getByTestId('composer-pill').waitFor({ timeout: 3000 });
   await clickInDevice(f.locator('nav a[href="/home"]'), wp);
   await eventually(async () => expect(param('screen', wp) === ids.home && (await currentDir(wp)) === ids.home, 'S5 点首页后地址与左栏高亮应换'), 8000, 100);
   f = await deviceFrame(wp);
@@ -427,6 +429,8 @@ await step('TC-CORE-172', async () => {
   await cam.snap('FLOW-FULLVIEW/S5', 'look', `[data-dir-item="${ids.home}"]`);
   await clickInDevice(f.locator('a[href="/note"]').first(), wp);
   await eventually(async () => expect(param('screen', wp) === ids.note, 'S5 点笔记应到详情'), 8000, 100);
+  await wp.getByTestId('composer-pill').click();
+  await wp.getByTestId('composer-input').waitFor({ timeout: 3000 });
   // S6 在详情页滚到中间，输入框写一句改这一屏
   f = await deviceFrame(wp);
   await f.locator('h1', { hasText: '周会要点' }).waitFor({ timeout: 8000 });
@@ -503,9 +507,10 @@ await step('TC-CORE-173', async () => {
     await eventually(async () => expect(param('screen') === ids.note, `应跳到同一节的下一屏详情：${param('screen')}`), 10000, 200);
     await toastHas('这一屏已被删除');
   });
-  // 桌面端：按比例缩小到放得下、不裁切
+  // 桌面端：按比例缩小到放得下、不裁切（1440×900 下设备台放得下 1:1，窗口改成 1280×800 才要缩）
   await s.check(async () => {
     const admin = (await detail(pid)).surfaces.find((x) => x.name === '后台')!;
+    await page.setViewportSize({ width: 1280, height: 800 });
     await openFull(pid, { surface: admin.id });
     await deviceFrame();
     const box = (await page.locator('[data-testid="device-stage"] .draft-frame').boundingBox())!;
@@ -1133,6 +1138,147 @@ await step('TC-CORE-186', async () => {
   });
   s.done();
   return '点得到的 4 屏收成一条、没串上的按分组单列；正看的屏在里面时那一条高亮；收着时 ↑ ↓ 算一项；点那一条开首页；串上、断开跟着重排不自动展开；展开按步数列、里面的屏菜单没有移到分组；刷新后收着；入口屏链不到别的屏时不收';
+});
+
+// ---------- TC-CORE-187 窄窗口里抽屉停在输入框上方（源自缺陷） ----------
+await step('TC-CORE-187', async () => {
+  const s = softly();
+  const { pid, app } = await notesApp('抽屉让位');
+  const gap = async (testid: string) => {
+    const drawer = (await page.getByTestId(testid).boundingBox())!;
+    const dock = (await page.locator('.composer-dock').boundingBox())!;
+    return { bottom: Math.round(drawer.y + drawer.height), top: Math.round(dock.y) };
+  };
+  try {
+    // 手机宽：左栏抽屉
+    await s.check(async () => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openFull(pid, { surface: app.id });
+      await page.getByTestId('fv-show-dir').click();
+      await page.getByTestId('fv-dir').waitFor({ timeout: 3000 });
+      await eventually(async () => { const g = await gap('fv-dir'); expect(g.bottom <= g.top, `屏目录抽屉底边 ${g.bottom} 应在输入框上沿 ${g.top} 之上`); }, 3000, 100);
+    });
+    // 平板宽：右栏抽屉
+    await s.check(async () => {
+      await page.setViewportSize({ width: 960, height: 800 });
+      await openFull(pid, { surface: app.id });
+      await page.getByTestId('fv-show-states').click();
+      await page.getByTestId('fv-states').waitFor({ timeout: 3000 });
+      await eventually(async () => { const g = await gap('fv-states'); expect(g.bottom <= g.top, `状态抽屉底边 ${g.bottom} 应在输入框上沿 ${g.top} 之上`); }, 3000, 100);
+    });
+    // 输入框增高：抽屉跟着让
+    await s.check(async () => {
+      const before = await gap('fv-states');
+      const input = page.getByTestId('composer-input');
+      await input.click();
+      await input.pressSequentially('一');
+      for (const line of ['二', '三']) { await page.keyboard.press('Shift+Enter'); await input.pressSequentially(line); }
+      await eventually(async () => { const g = await gap('fv-states'); expect(g.top < before.top && g.bottom <= g.top, `输入框增高后抽屉底边 ${g.bottom} 应跟到输入框上沿 ${g.top} 之上（原上沿 ${before.top}）`); }, 3000, 100);
+    });
+  } finally {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+  s.done();
+  return '390 宽的屏目录抽屉、960 宽的状态抽屉底边都在输入框上沿之上；输入框打到三行后抽屉跟着上移';
+});
+
+// ---------- TC-CORE-194 输入框浮在设备上，设备台铺到底边（v1.59） ----------
+await step('TC-CORE-194', async () => {
+  const s = softly();
+  const { pid, app } = await notesApp('设备台');
+  const frame = async () => {
+    const b = (await page.locator('[data-testid="device-stage"] .draft-frame').boundingBox())!;
+    return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), scale: Number(await page.locator('[data-testid="device-stage"] .draft-frame').getAttribute('data-scale')) };
+  };
+  const same = (a: Awaited<ReturnType<typeof frame>>, b: Awaited<ReturnType<typeof frame>>) => Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1 && Math.abs(a.w - b.w) <= 1 && Math.abs(a.h - b.h) <= 1;
+  await openFull(pid, { surface: app.id });
+  await deviceFrame();
+  await sleep(400);
+  const f0 = await frame();
+  const bar = async () => { const b = (await page.getByTestId('fv-toolbar').boundingBox())!; return { x: Math.round(b.x), bottom: Math.round(b.y + b.height) }; };
+  const t0 = await bar();
+  // 1 输入框停在底边：设备台铺到底边（留 12 px），手机屏按高放满；输入框压在屏的下沿上，点它中间点到的是输入框
+  await s.check(async () => {
+    const stage = (await page.getByTestId('device-stage').boundingBox())!;
+    const dock = (await page.locator('form.composer').boundingBox())!;
+    const vh = page.viewportSize()!.height;
+    expect(Math.abs(stage.y + stage.height - (vh - 12)) <= 1, `① 设备台底边应在 ${vh - 12}：${Math.round(stage.y + stage.height)}（输入框上沿 ${Math.round(dock.y)}）`);
+    expect(f0.y + f0.h > dock.y && Math.abs(f0.h - Math.min(844, stage.height)) <= 1, `① 手机屏应按设备台的高放满、下沿压在输入框底下：屏 ${JSON.stringify(f0)}，输入框上沿 ${Math.round(dock.y)}`);
+    const hit = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('form.composer'), [dock.x + dock.width / 2, dock.y + dock.height / 2]);
+    expect(hit, '① 输入框中间应点到输入框，不是设备');
+  });
+  // 2 收起输入框：设备不动
+  await s.check(async () => {
+    await page.locator('body').click({ position: { x: 5, y: 450 } });
+    await page.keyboard.press('ControlOrMeta+Slash');
+    await page.getByTestId('composer-pill').waitFor({ timeout: 3000 });
+    await sleep(400);
+    const f = await frame();
+    expect(same(f, f0), `② 收起后设备应不动：${JSON.stringify(f0)} → ${JSON.stringify(f)}`);
+    await page.getByTestId('composer-pill').click();
+    await page.locator('form.composer').waitFor({ timeout: 3000 });
+  });
+  // 3 停到左边：设备与工具条都不动；左边的可用段从工具条下面起，输入框挪到段顶也压不住工具条；回底边
+  await s.check(async () => {
+    await page.getByTestId('composer-grip').focus();
+    await page.keyboard.press('ArrowLeft');
+    await sleep(500);
+    const f = await frame();
+    expect(same(f, f0), `③ 停到左边后设备应不动：${JSON.stringify(f0)} → ${JSON.stringify(f)}`);
+    const t = await bar();
+    expect(t.x === t0.x, `③ 停到左边后工具条应不动：x ${t0.x} → ${t.x}`);
+    const segTop = await page.evaluate(() => document.querySelector('.composer-seg[data-side="left"]')!.getBoundingClientRect().top);
+    expect(segTop >= t.bottom, `③ 左边可用段的段顶 ${segTop} 应在工具条底边 ${t.bottom} 之下`);
+    await page.getByTestId('composer-grip').focus();
+    await page.keyboard.press('ArrowDown');
+    await sleep(400);
+  });
+  s.done();
+  return `1440×900 手机屏 ${f0.w}×${f0.h}（${f0.scale.toFixed(2)} 倍），下沿压在输入框底下；收起、停到左边设备与工具条都不动，左边可用段从工具条下面起`;
+});
+
+// ---------- TC-CORE-195 两栏浮在设备台上，开合不挪设备与工具条（v1.60） ----------
+await step('TC-CORE-195', async () => {
+  const s = softly();
+  const { pid, app } = await notesApp('两栏浮层');
+  const box = async (sel: string) => { const b = (await page.locator(sel).first().boundingBox())!; return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }; };
+  const look = async () => ({ frame: await box('[data-testid="device-stage"] .draft-frame'), bar: await box('[data-testid="fv-toolbar"]') });
+  type Look = Awaited<ReturnType<typeof look>>;
+  const near = (a: Look, b: Look) => (['frame', 'bar'] as const).every((k) => (['x', 'y', 'w', 'h'] as const).every((d) => Math.abs(a[k][d] - b[k][d]) <= 1));
+  await openFull(pid, { surface: app.id });
+  await page.evaluate(() => { localStorage.setItem('quilt:fullview:dir', '1'); localStorage.setItem('quilt:fullview:states', '1'); });
+  await openFull(pid, { surface: app.id });
+  await deviceFrame();
+  await page.getByTestId('fv-dir').waitFor({ timeout: 3000 });
+  await page.getByTestId('fv-states').waitFor({ timeout: 3000 });
+  await sleep(400);
+  const l0 = await look();
+  const mid = page.viewportSize()!.width / 2;
+  // 1 工具条在顶部那一行、对着窗口居中；设备台四周留 12 px、从工具条下面起；设备居中；屏目录压在设备台上
+  await s.check(async () => {
+    const head = await box('header:has([data-testid="project-switcher"])');
+    const stage = await box('[data-testid="device-stage"]');
+    const dir = await box('[data-testid="fv-dir"]');
+    expect(l0.bar.y === head.y && head.y === 12, `① 工具条应与顶栏同一行（上沿 12）：工具条 ${l0.bar.y}、顶栏 ${head.y}`);
+    expect(Math.abs(l0.bar.x + l0.bar.w / 2 - mid) <= 1, `① 工具条应对着窗口居中：中线 ${l0.bar.x + l0.bar.w / 2}`);
+    expect(stage.x === 12 && Math.abs(stage.x + stage.w - (2 * mid - 12)) <= 1 && Math.abs(stage.y - (l0.bar.y + l0.bar.h + 12)) <= 1, `① 设备台应左右各留 12、从工具条下面 12 起：${JSON.stringify(stage)}，工具条底边 ${l0.bar.y + l0.bar.h}`);
+    expect(Math.abs(l0.frame.x + l0.frame.w / 2 - mid) <= 1, `① 设备应对着窗口居中：中线 ${l0.frame.x + l0.frame.w / 2}`);
+    expect(Math.abs(dir.y - stage.y) <= 1 && dir.x < stage.x + stage.w && dir.x + dir.w > stage.x, `① 屏目录上沿应与设备台齐平、压在设备台上：屏目录 ${JSON.stringify(dir)}`);
+  });
+  // 2～4 收起屏目录、收起状态栏、两栏再打开：设备与工具条一动不动，开合钮的按下态跟着变
+  const flip = async (testid: string, col: string, open: boolean, n: string) => {
+    await page.getByTestId(testid).click();
+    await page.getByTestId(col).waitFor({ state: open ? 'visible' : 'detached', timeout: 3000 });
+    await sleep(300);
+    expect((await page.getByTestId(testid).getAttribute('aria-expanded')) === String(open), `${n} ${testid} 的 aria-expanded 应为 ${open}`);
+    const l = await look();
+    expect(near(l, l0), `${n} 设备与工具条应不动：${JSON.stringify(l0)} → ${JSON.stringify(l)}`);
+  };
+  await s.check(() => flip('fv-show-dir', 'fv-dir', false, '②'));
+  await s.check(() => flip('fv-show-states', 'fv-states', false, '③'));
+  await s.check(async () => { await flip('fv-show-dir', 'fv-dir', true, '④'); await flip('fv-show-states', 'fv-states', true, '④'); });
+  s.done();
+  return `工具条在顶部那一行居中（上沿 ${l0.bar.y}），手机屏 ${l0.frame.w}×${l0.frame.h} 居中；收起、打开两栏时设备与工具条都不动`;
 });
 
 // ---------- 收尾 ----------

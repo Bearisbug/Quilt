@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { db, schema } from '../db/client.ts';
 import { config } from '../config.ts';
 import { tr } from '../lib/locale.ts';
+import { withClaudeProfile } from '../lib/llm.ts';
 import { chatSystemPrompt, chatUserPrompt, jobLocale, type ChatScreen, type DeviceType, type Locale, type Presentation } from '@quilt/core';
 import type { ProjectRow, JobRow } from '../services/projects.ts';
 
@@ -47,7 +48,7 @@ function stepLabel(tool: string, input: unknown, names: Map<string, string>, loc
   }
 }
 
-type RunOutcome = { ok: true; reply: string } | { ok: false; error: string; maxTurns?: boolean };
+type RunOutcome = { ok: true; reply: string } | { ok: false; error: string; maxTurns?: boolean; status?: number };
 type RunResult = RunOutcome & { sessionId: string | null; tokensIn: number; tokensOut: number };
 
 // 会话文件丢了（用户清了 ~/.claude、Claude Code 升级换了格式）：resume 会立刻报错。认几个已知措辞，换新会话重来一次
@@ -75,7 +76,7 @@ export async function runChatTurn(a: ChatTurnArgs): Promise<ChatTurnResult> {
   const env: Record<string, string | undefined> = { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: 'quilt-api/0.1.0' };
   delete env.ANTHROPIC_API_KEY;
 
-  const run = async (resume: string | undefined): Promise<RunResult> => {
+  const run = async (resume: string | undefined, env: Record<string, string | undefined>): Promise<RunResult> => {
     const abort = new AbortController();
     const onAbort = () => abort.abort();
     if (a.signal.aborted) abort.abort(); else a.signal.addEventListener('abort', onAbort);
@@ -115,7 +116,7 @@ export async function runChatTurn(a: ChatTurnArgs): Promise<ChatTurnResult> {
           tokensOut = u.output_tokens ?? 0;
           // API 报错时 subtype 也是 success、错误原文在 result 里，只有 is_error 分得出来（§17，v0.71）
           if (m.subtype === 'success' && !m.is_error) return { ok: true, reply: String(m.result ?? '').trim().slice(0, REPLY_MAX), sessionId, tokensIn, tokensOut };
-          return { ok: false, error: m.subtype === 'success' ? m.result.trim().slice(0, 300) : m.errors?.[0] ?? m.subtype, maxTurns: m.subtype === 'error_max_turns', sessionId, tokensIn, tokensOut };
+          return { ok: false, error: m.subtype === 'success' ? m.result.trim().slice(0, 300) : m.errors?.[0] ?? m.subtype, maxTurns: m.subtype === 'error_max_turns', status: m.subtype === 'success' ? m.api_error_status ?? undefined : undefined, sessionId, tokensIn, tokensOut };
         }
       }
       return { ok: false, error: 'agent-sdk: no result', sessionId, tokensIn, tokensOut };
@@ -124,10 +125,12 @@ export async function runChatTurn(a: ChatTurnArgs): Promise<ChatTurnResult> {
     } finally { a.signal.removeEventListener('abort', onAbort); }
   };
 
-  let r = await run(a.project.chatSessionId ?? undefined);
+  // 撞额度换账号（§17，v1.56）
+  const turn = (resume: string | undefined) => withClaudeProfile(env, (e) => run(resume, e), (r) => !r.ok && r.status === 429 ? r.error : null);
+  let r = await turn(a.project.chatSessionId ?? undefined);
   if (!r.ok && a.project.chatSessionId && !a.signal.aborted && lostSession(r.error)) {
     console.warn(`[chat ${a.job.id}] resume ${a.project.chatSessionId} failed (${r.error.slice(0, 120)}); starting a new session`);
-    r = await run(undefined);
+    r = await turn(undefined);
   }
   if (!r.ok) {
     if (a.signal.aborted) throw new ChatFailure('timeout', '聊天回合被中止');

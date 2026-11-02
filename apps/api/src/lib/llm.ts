@@ -1,7 +1,8 @@
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { config } from '../config.ts';
 import { sha256 } from './signing.ts';
 import { codexBin } from './agentCli.ts';
@@ -12,7 +13,7 @@ import { EDIT_BLOCK, NEEDS_OUTER_REPLY, SKETCH_GENERATOR_MARK, SUBTREE_BLOCKS_HE
 // | gemini | openai（兼容端点）| stub（测试故障注入/回放）。
 // cacheRead / cacheWrite（v1.05）：读缓存、写缓存的输入 token，已含在 tokensIn 里；报不出的驱动不给
 export type LlmResult = { text: string; tokensIn: number; tokensOut: number; model: string; ms: number; cacheRead?: number; cacheWrite?: number };
-export class ProviderError extends Error { constructor(msg: string, public retryable: boolean) { super(msg); } }
+export class ProviderError extends Error { constructor(msg: string, public retryable: boolean, public status?: number) { super(msg); } }
 // 输出到上限被截断（§17，v0.90）：截掉的是屏的后半段与收尾脚本，原样返回会被存成一版残屏；同样的请求重试还会截在同一处
 const cutOff = (driver: string, reason: string) => new ProviderError(`${driver} output hit the token limit (${reason})`, false);
 
@@ -92,10 +93,17 @@ class AgentSdkLlm implements Llm {
   // 而 SDKUserMessage.message 就是 Anthropic 的 MessageParam，内容块可以带 image。
   // 带图时切到这个形态；不带图仍走字符串，少一层包装。
   readonly vision = true;
-  async complete({ system, prompt, images, model = config.model, signal, effort }: LlmArgs) {
-    const { query } = await import('@anthropic-ai/claude-agent-sdk');
-    const env: Record<string, string | undefined> = { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: 'quilt-api/0.1.0' };
+  async complete(args: LlmArgs) {
+    const env: Env = { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: 'quilt-api/0.1.0' };
     delete env.ANTHROPIC_API_KEY;
+    const r = await withClaudeProfile(env, (e) => this.once(args, e).then((ok) => ({ ok }), (err: unknown) => ({ err })),
+      (r) => 'err' in r && r.err instanceof ProviderError && r.err.status === 429 ? r.err.message : null);
+    if ('err' in r) throw r.err;
+    return r.ok;
+  }
+
+  private async once({ system, prompt, images, model = config.model, signal, effort }: LlmArgs, env: Env) {
+    const { query } = await import('@anthropic-ai/claude-agent-sdk');
     // 对已中止的信号挂监听不会触发：不先判一次，取消 / 超时之后发来的调用会整次跑完、照样消耗订阅额度
     if (signal?.aborted) throw new ProviderError('agent-sdk: aborted', false);
     const abort = new AbortController();
@@ -122,6 +130,30 @@ class AgentSdkLlm implements Llm {
   }
 }
 
+type Env = Record<string, string | undefined>;
+const execFileP = promisify(execFile);
+/** 本机多个 Claude 账号轮换（§17 Claude Agent SDK，v1.56）：设了 QUILT_CLAUDE_PROFILE_PICKER 时，每次调用先跑 `<程序> env` 问用哪个账号，
+ *  用它给的环境变量跑；limited 认出撞额度（给回报错原文）就 `<程序> exhausted <账号>` 记下、再问一次换下一个，问回已经试过的账号为止。
+ *  没设就用传进来的 env */
+export async function withClaudeProfile<T>(env: Env, run: (env: Env) => Promise<T>, limited: (r: T) => string | null): Promise<T> {
+  const picker = config.claudeProfilePicker;
+  if (!picker) return run(env);
+  const tried = new Set<string>();
+  let last!: T;
+  for (;;) {
+    const picked = JSON.parse((await execFileP(picker, ['env'], { env })).stdout) as { profile: string; env: Env };
+    if (tried.has(picked.profile)) return last;
+    last = await run(picked.env);
+    const msg = limited(last);
+    if (msg === null) return last;
+    console.warn(`[agent-sdk] Claude profile ${picked.profile} hit its usage limit; trying the next one`);
+    const p = execFileP(picker, ['exhausted', picked.profile], { env });
+    p.child.stdin?.end(msg);
+    await p;
+    tried.add(picked.profile);
+  }
+}
+
 type AgentSdkReply = { type: 'assistant'; error?: string; message: { content: { type: string; text?: string }[] } };
 /** 一轮的产出（§17，v0.90）：输出超过单次上限时 SDK 自带的 Claude Code 发「接着写」续上（最多 3 次），
  *  result 只装最后一段——文字取这一轮所有回答按序拼接；合成的报错消息（带 error）不算 */
@@ -143,7 +175,7 @@ export function agentSdkOutput(r: AgentSdkResult, texts: string[] = []): { text:
   if (r.subtype !== 'success') throw new ProviderError(`agent-sdk ${r.subtype}`, true);
   if (r.is_error) {
     const status = r.api_error_status ?? 0;
-    throw new ProviderError(`agent-sdk: ${String(r.result ?? '').trim().slice(0, 300)}`, status === 429 || status >= 500);
+    throw new ProviderError(`agent-sdk: ${String(r.result ?? '').trim().slice(0, 300)}`, status === 429 || status >= 500, status);
   }
   const u = r.usage ?? {};
   return { text: texts.length ? texts.join('') : String(r.result ?? ''), tokensIn: (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), tokensOut: u.output_tokens ?? 0, cacheRead: u.cache_read_input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0 };
