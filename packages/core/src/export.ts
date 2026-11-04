@@ -1,4 +1,5 @@
 import { colorVarsCss, isDarkPalette, type Tokens } from './tokens.ts';
+import { NO_GLOBALS, type GlobalCode } from './globals.ts';
 import { fontFace } from './fonts.ts';
 import { withSurfaceStates, type SurfaceStates } from './states.ts';
 import { DEVICE_SIZE, DRAFT_PAD } from './device.ts';
@@ -34,8 +35,8 @@ const EXPORT_RUNTIME = String.raw`(function () {
   // 从叠层跳到整屏再后退，叠层会压在错的那一屏上，层数也会越积越多
   var start = document.body.getAttribute('data-start');
   // 嵌在别的页面里（iframe）时不碰地址栏：iframe 与宿主页共用一条会话历史，写进去的每一屏都要读者在宿主页多按一次后退。
-  // 这时跳转直接按路由换屏，点遮罩的后退走自己的路由栈
-  var embedded = window.top !== window;
+  // 这时跳转直接按路由换屏，点遮罩的后退走自己的路由栈。套在自己的手机外框里（?quilt-frame=1，v1.65）不算嵌入，照旧写 hash
+  var embedded = window.top !== window && !/[?&]quilt-frame=1(&|$)/.test(location.search);
   function go(r) { if (embedded) render(r); else location.hash = '#' + r; }
   function back() { if (!embedded) history.back(); else if (stack.length > 1) render(stack[stack.length - 2]); }
   var state = {};
@@ -96,7 +97,7 @@ const EXPORT_RUNTIME = String.raw`(function () {
   render(location.hash.slice(1) || start);
 })();`;
 
-export function buildPrototypeDocument(args: { title: string; tokens: Tokens; screens: ExportScreen[]; tailwindCss: string; lucideJs: string; startRoute?: string; states?: SurfaceStates | null }): string {
+export function buildPrototypeDocument(args: { title: string; tokens: Tokens; globals?: GlobalCode; screens: ExportScreen[]; tailwindCss: string; lucideJs: string; startRoute?: string; states?: SurfaceStates | null; phone?: boolean }): string {
   const start = args.startRoute ?? (args.screens.find((s) => s.presentation !== 'overlay') ?? args.screens[0])?.route ?? '/';
   const templates = args.screens.map((s) => `<template data-route="${escapeAttr(s.route)}" data-name="${escapeAttr(s.name)}" data-presentation="${s.presentation ?? 'push'}">${s.body}</template>`).join('\n');
   return withSurfaceStates(`${documentHead(args)}
@@ -131,7 +132,7 @@ const DRAFT_RUNTIME = String.raw`(function () {
   fit(); window.addEventListener('load', fit); window.addEventListener('resize', fit);
 })();`;
 
-export function buildDraftDocument(args: { title: string; tokens: Tokens; body: string; tailwindCss: string; lucideJs: string; component: boolean }): string {
+export function buildDraftDocument(args: { title: string; tokens: Tokens; globals?: GlobalCode; body: string; tailwindCss: string; lucideJs: string; component: boolean; phone?: boolean }): string {
   const frameCss = `body{box-sizing:border-box;min-height:100vh;padding:${DRAFT_PAD}px;display:flex;align-items:center;justify-content:center}[data-quilt-frame]{flex:none;width:min(100%,${DEVICE_SIZE.desktop.w - 2 * DRAFT_PAD}px);max-width:100%}`;
   return `${documentHead(args, args.component ? frameCss : '')}
 <body>
@@ -142,24 +143,50 @@ ${args.component ? `<div data-quilt-frame>${args.body}</div>` : args.body}
 `;
 }
 
-// 导出件的文件头（原型与草稿共用）：token 变量、字体、Tailwind 生成的 CSS 与 lucide 都打进文件
-function documentHead(args: { title: string; tokens: Tokens; tailwindCss: string; lucideJs: string }, extraCss = ''): string {
+// 导出件的文件头（原型与草稿共用）：token 变量、字体、Tailwind 生成的 CSS 与 lucide 都打进文件；
+// 全局块（v1.62）样式在 Tailwind 之前、脚本在 lucide 之后。原型换屏不重载文档，全局脚本只在打开时跑一次
+function documentHead(args: { title: string; tokens: Tokens; globals?: GlobalCode; tailwindCss: string; lucideJs: string; phone?: boolean }, extraCss = ''): string {
   const { tokens } = args;
+  const globals = args.globals ?? NO_GLOBALS;
   const colorVars = colorVarsCss(tokens.colors);
   const radiusVars = Object.entries(tokens.radius).map(([k, v]) => `--radius-${k}:${v}`).join(';');
   const font = fontFace(tokens.typography);
+  const dark = isDarkPalette(tokens.colors);
   // dark: 变体按配色判（v0.89 ADR-005）：抽出来的 Tailwind CSS 是 .dark 祖先写法，暗色配色给 <html> 挂上 dark
   return `<!doctype html>
-<html lang="en"${isDarkPalette(tokens.colors) ? ' class="dark"' : ''}>
+<html lang="en"${dark ? ' class="dark"' : ''}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(args.title)}</title>
-${font.lazyLink}
+${args.phone ? `<script>${phoneShell(dark)}</script>\n` : ''}${font.lazyLink}
 <style>:root{${colorVars};${radiusVars}}html,body{margin:0;min-height:100%;background:var(--color-background);color:var(--color-on-background);font-family:${font.stack};-webkit-font-smoothing:antialiased}::view-transition-old(root),::view-transition-new(root){animation-duration:220ms}[data-when]:not([data-quilt-on]){display:none!important}${extraCss}</style>
-${tokens.globalCss ? `<style data-quilt-global>${tokens.globalCss}</style>\n` : ''}<style data-quilt="tailwind">${args.tailwindCss}</style>
+${globals.css ? `<style data-quilt-global>${globals.css}</style>\n` : ''}<style data-quilt="tailwind">${args.tailwindCss}</style>
 <script>${args.lucideJs}</script>
-</head>`;
+${globals.js ? `<script data-quilt-global>${globals.js}</script>\n` : ''}</head>`;
+}
+
+// 手机尺寸（v1.65 API-PROTO-002）：手机端的导出件在电脑的宽窗口里单独打开时，把同一个文件（加 ?quilt-frame=1）放进手机大小的 iframe
+// 摆在窗口正中，窗口矮了等比缩小。iframe 里是真实的手机视口，断点、100vw 与 fixed 都按手机宽算。外层往解析流里写一个隐藏的 <plaintext>，
+// 后面的样式、全局脚本与正文都成了不执行的文本，解析完换成 iframe。这里不能用 window.stop()：在 <body> 之前停下的文档不再出帧，
+// load 不触发，iframe 里原型换屏的视图转场一直等不到下一帧。手机上（窗口窄，或横屏矮且没有鼠标）与嵌在别的页面里时不套
+function phoneShell(dark: boolean): string {
+  const { w, h } = DEVICE_SIZE.mobile;
+  return `(function () {
+  if (window.top !== window || innerWidth < 600 || (innerHeight < 600 && !matchMedia('(pointer: fine)').matches)) return;
+  document.write('<plaintext hidden>');
+  document.addEventListener('DOMContentLoaded', function () {
+    var css = document.createElement('style');
+    css.textContent = 'html,body{margin:0;height:100%;overflow:hidden;background:${dark ? '#18181b' : '#e9e9ec'}}'
+      + 'iframe{position:fixed;left:50%;top:50%;width:${w}px;height:${h}px;border:0;border-radius:24px;box-shadow:0 12px 40px rgba(0,0,0,.18);transform:translate(-50%,-50%)}';
+    document.head.appendChild(css);
+    var u = new URL(location.href); u.searchParams.set('quilt-frame', '1');
+    var f = document.createElement('iframe'); f.src = u.href; f.title = document.title;
+    document.body.replaceChildren(f);
+    function fit() { var s = Math.min(1, (innerWidth - 64) / ${w}, (innerHeight - 64) / ${h}); f.style.transform = 'translate(-50%,-50%)' + (s < 1 ? ' scale(' + s + ')' : ''); }
+    fit(); addEventListener('resize', fit);
+  });
+})();`;
 }
 
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);

@@ -7,15 +7,16 @@ import { notifyCanvas } from '../lib/events.ts';
 import { storage } from '../lib/storage.ts';
 import { requestLocale, tr } from '../lib/locale.ts';
 import {
-  assembleDocument, buildPrelude, lintScreenBody, frameFromBody, expandComponents, forkBody, forkDraftName, overwriteBody, componentNameSchema, RESTYLE_PROMPT, DEVICE_SIZE, DRAFT_FRAMES, L,
+  assembleDocument, lintScreenBody, frameFromBody, expandComponents, forkBody, forkDraftName, overwriteBody, componentNameSchema, RESTYLE_PROMPT, DEVICE_SIZE, DRAFT_FRAMES, L,
   validateComponentHtml, classifyComponentHtml, componentSummary, textIn, MAX_COMPONENTS_PER_PROJECT, draftRoute, draftComponentName,
-  type createMessageSchema, type CreateJobInput, type CopyDraftInput, type CopyDraftResultDto, type CreateDraftInput, type MoveDraftsInput, type MoveDraftsResultDto, type ScreenDto, type DeviceType, type DraftFrame, type LintReport, type Tokens, type Localized,
+  type createMessageSchema, type CreateJobInput, type CopyDraftInput, type CopyDraftResultDto, type CreateDraftInput, type MoveDraftsInput, type MoveDraftsResultDto, type ScreenDto, type DeviceType, type DraftFrame, type LintReport, type Localized,
 } from '@quilt/core';
 import { createProject, ownedProject, screenDtos, jobDto, type ProjectRow, type JobRow } from './projects.ts';
 import { ownedScreen, currentBody, createRevision, deriveLinks, deleteScreen, hasActiveJob } from './screens.ts';
 import { createComponent, deleteComponent, sharedComponentsOf, assertNotLocked, componentDtos, componentSlot } from './components.ts';
 import { createJob, enqueueScreenshot } from './jobs.ts';
 import { surfaceFor } from './surfaces.ts';
+import { preludeFor } from './prelude.ts';
 import { archiveScreen, saveArchive } from './record.ts';
 import type { UserRow } from './user.ts';
 
@@ -108,7 +109,8 @@ export async function draftReference(refProjectId: string | null): Promise<{ pro
   if (!refProjectId) return null;
   const [row] = await db.select({ project: schema.projects, ds: schema.designSystems }).from(schema.projects)
     .innerJoin(schema.designSystems, eq(schema.designSystems.projectId, schema.projects.id)).where(eq(schema.projects.id, refProjectId));
-  return row ? { ...row, prelude: buildPrelude(row.ds.tokens as Tokens) } : null;
+  // 草稿没有端：只带不分端的全局块（ADR-005 v1.62）
+  return row ? { ...row, prelude: await preludeFor(row.ds, null) } : null;
 }
 
 // 草稿的路由：界面不显示，只为满足屏的路由唯一；取 /draft-<n>，n 从草稿数 + 1 往上找空位
@@ -165,7 +167,7 @@ async function forkOnce(user: UserRow, input: CreateDraftInput): Promise<{ scree
   const book = await ensureSketchbook(user.id);
   const [ds] = await db.select().from(schema.designSystems).where(eq(schema.designSystems.projectId, project.id));
   const name = forkDraftName(source.name, input.qid ? block.text : undefined);
-  const html = assembleDocument(block.html, buildPrelude(ds.tokens as Tokens), `${book.name} · ${name}`);
+  const html = assembleDocument(block.html, await preludeFor(ds, null), `${book.name} · ${name}`);
   // 整屏的画框按来源屏所在端的设备（REQ-CORE-049）
   const [surface] = source.surfaceId ? await db.select({ deviceType: schema.surfaces.deviceType }).from(schema.surfaces).where(eq(schema.surfaces.id, source.surfaceId)) : [];
   const frame: DraftFrame = input.qid ? 'component' : (surface?.deviceType ?? project.deviceType) === 'desktop' ? 'desktop' : 'mobile';
@@ -236,10 +238,10 @@ async function copyOnce(user: UserRow, draftId: string, input: CopyDraftInput, r
   }
 
   const [ds] = await db.select().from(schema.designSystems).where(eq(schema.designSystems.projectId, target.id));
-  const prelude = buildPrelude(ds.tokens as Tokens);
-  const shared = await sharedComponentsOf(target.id);
-  // 放成屏落在第一端（REQ-CORE-049）：路由去重与排位只看这一端；要放进别的端用「搬进项目」（API-CORE-055）
+  // 放成屏落在第一端（REQ-CORE-049）：路由去重与排位只看这一端，展开这一端的组件；要放进别的端用「搬进项目」（API-CORE-055）
   const surface = await surfaceFor(target.id);
+  const shared = await sharedComponentsOf(surface.id);
+  const prelude = await preludeFor(ds, surface.id);
   const size = DEVICE_SIZE[surface.deviceType as DeviceType];
   let created: { screenId: string; revisionId: string };
   try {
@@ -278,12 +280,12 @@ async function overwriteScreen(target: ProjectRow, input: CopyDraftInput, draftB
   const replaced = overwriteBody(current, draftBody, input.qid);
   if (!replaced) throw problems.elementNotFound();
   // 共享组件实例里的元素不能换（与直改同一把锁）：换进去的内容在下一次写入时就被组件正式版盖回
-  if (input.qid) await assertNotLocked(target.id, current, input.qid);
-  // 共享组件占位照常按目标项目的正式版展开（草稿里改到的实例被盖回），照常 lint
-  const expanded = expandComponents(replaced.body, await sharedComponentsOf(target.id), screen.route).html;
+  if (input.qid) await assertNotLocked(screen.surfaceId, current, input.qid);
+  // 共享组件占位照常按目标屏那一端的正式版展开（草稿里改到的实例被盖回），照常 lint
+  const expanded = expandComponents(replaced.body, await sharedComponentsOf(screen.surfaceId), screen.route).html;
   const routes = (await db.select({ route: schema.screens.route }).from(schema.screens).where(screen.surfaceId ? eq(schema.screens.surfaceId, screen.surfaceId) : eq(schema.screens.projectId, target.id))).map((r) => r.route);
   const [ds] = await db.select().from(schema.designSystems).where(eq(schema.designSystems.projectId, target.id));
-  const html = assembleDocument(expanded, buildPrelude(ds.tokens as Tokens), `${target.name} · ${screen.name}`);
+  const html = assembleDocument(expanded, await preludeFor(ds, screen.surfaceId), `${target.name} · ${screen.name}`);
   const rev = await db.transaction(async (tx) => {
     if (await hasActiveJob(tx, target.id, screen.id)) throw problems.screenBusy();
     const r = await createRevision(tx, { projectId: target.id, screenId: screen.id, html, sourceKind: 'sketch', lintReport: lintScreenBody(expanded, routes, true), expectedRevisionId: input.expectedRevisionId });
@@ -298,7 +300,7 @@ async function overwriteScreen(target: ProjectRow, input: CopyDraftInput, draftB
   return { screen: (await screenDtos(target, [row]))[0], revisionId: rev.id, rootQid: replaced.rootQid };
 }
 
-// API-CORE-055（ADR-042）：几张草稿一次搬进项目的一端——每张只搬当前这一版，页面草稿成这一端的屏、组件草稿成共享组件，之后草稿删掉。
+// API-CORE-055（ADR-042）：几张草稿一次搬进项目的一端——每张只搬当前这一版，页面草稿成这一端的屏、组件草稿成这一端的共享组件，之后草稿删掉。
 // 一个事务（INV-CORE-012）：先锁住全部草稿行，任一张不在草稿本、正在生成或校验不过就整批不动；改写作业在提交之后建，建不出来不回滚
 async function moveOnce(user: UserRow, input: MoveDraftsInput, requestId: string): Promise<MoveDraftsResultDto> {
   const book = await sketchbookOf(user.id);
@@ -307,8 +309,8 @@ async function moveOnce(user: UserRow, input: MoveDraftsInput, requestId: string
   if (target.kind !== 'app') throw problems.notFound();
   const surface = await surfaceFor(target.id, input.surfaceId);
   const [ds] = await db.select().from(schema.designSystems).where(eq(schema.designSystems.projectId, target.id));
-  const prelude = buildPrelude(ds.tokens as Tokens);
-  const shared = await sharedComponentsOf(target.id);
+  const prelude = await preludeFor(ds, surface.id);
+  const shared = await sharedComponentsOf(surface.id);
   const size = DEVICE_SIZE[surface.deviceType as DeviceType];
   // 本机使用记录（REQ-CORE-047）照删屏一样归档草稿；事务没成就不写
   const archives = await Promise.all(input.draftIds.map((id) => archiveScreen(book.id, id, [id])));
@@ -337,12 +339,14 @@ async function moveOnce(user: UserRow, input: MoveDraftsInput, requestId: string
         items.push({ draft, body, component });
       }
       if (issues.length) throw problems.validation(issues);
-      const comps = await tx.select({ name: schema.components.name }).from(schema.components).where(eq(schema.components.projectId, target.id));
+      // 上限按项目数，名字去重与排位只看这一端（ADR-043）
+      const comps = await tx.select({ name: schema.components.name, surfaceId: schema.components.surfaceId }).from(schema.components).where(eq(schema.components.projectId, target.id));
       const compCount = items.filter((it) => it.component).length;
       if (comps.length + compCount > MAX_COMPONENTS_PER_PROJECT) throw problems.validation([{ path: 'draftIds', message: L(`每个项目最多 ${MAX_COMPONENTS_PER_PROJECT} 个共享组件`, `A project can have at most ${MAX_COMPONENTS_PER_PROJECT} shared components`) }]);
       const others = await tx.select({ route: schema.screens.route, x: schema.screens.x }).from(schema.screens).where(eq(schema.screens.surfaceId, surface.id));
       const taken = others.map((o) => o.route);
-      const names = comps.map((c) => c.name);
+      const names = comps.filter((c) => c.surfaceId === surface.id).map((c) => c.name);
+      const placed = names.length;
       // 按勾选顺序摆在这一端最右一屏右侧，排成一行，间距同造屏（REQ-CORE-014）
       let x = others.reduce((m, s) => Math.max(m, s.x + size.w + 80), 0);
       const out: typeof made = { screens: [], components: [] };
@@ -353,7 +357,7 @@ async function moveOnce(user: UserRow, input: MoveDraftsInput, requestId: string
           const name = draftComponentName(it.draft.name, names);
           names.push(name);
           const c = classifyComponentHtml(it.body);
-          const [row] = await tx.insert(schema.components).values({ projectId: target.id, name, html: c.html, activeClass: c.activeClass, inactiveClass: c.inactiveClass, summary: componentSummary(c.html), ...componentSlot(comps.length + out.components.length) }).returning();
+          const [row] = await tx.insert(schema.components).values({ projectId: target.id, surfaceId: surface.id, name, html: c.html, activeClass: c.activeClass, inactiveClass: c.inactiveClass, summary: componentSummary(c.html), ...componentSlot(placed + out.components.length) }).returning();
           out.components.push({ id: row.id, restyle: restyleOf(it.draft) });
           continue;
         }

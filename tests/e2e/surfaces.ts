@@ -574,6 +574,8 @@ await step('TC-CORE-175', async () => {
   await s.check(async () => {
     await openFull(pid, { surface: app.id, screen: ids.settings });
     await deviceFrame();
+    // 输入框没在用时「清空」在屏后面（v1.63）：先点进输入框
+    await page.getByTestId('composer-input').focus();
     await page.getByTestId('clear-targets').click();
     const j = await sendFromComposer('再做一个个人主页');
     const job = await waitJob(j, 120);
@@ -1170,7 +1172,7 @@ await step('TC-CORE-187', async () => {
     await s.check(async () => {
       const before = await gap('fv-states');
       const input = page.getByTestId('composer-input');
-      await input.click();
+      await input.focus();  // 输入区中间在屏后面（v1.63），点露出来的那截等同于聚焦
       await input.pressSequentially('一');
       for (const line of ['二', '三']) { await page.keyboard.press('Shift+Enter'); await input.pressSequentially(line); }
       await eventually(async () => { const g = await gap('fv-states'); expect(g.top < before.top && g.bottom <= g.top, `输入框增高后抽屉底边 ${g.bottom} 应跟到输入框上沿 ${g.top} 之上（原上沿 ${before.top}）`); }, 3000, 100);
@@ -1182,7 +1184,7 @@ await step('TC-CORE-187', async () => {
   return '390 宽的屏目录抽屉、960 宽的状态抽屉底边都在输入框上沿之上；输入框打到三行后抽屉跟着上移';
 });
 
-// ---------- TC-CORE-194 输入框浮在设备上，设备台铺到底边（v1.59） ----------
+// ---------- TC-CORE-194 输入框不占设备台，设备台铺到底边（v1.59） ----------
 await step('TC-CORE-194', async () => {
   const s = softly();
   const { pid, app } = await notesApp('设备台');
@@ -1197,15 +1199,13 @@ await step('TC-CORE-194', async () => {
   const f0 = await frame();
   const bar = async () => { const b = (await page.getByTestId('fv-toolbar').boundingBox())!; return { x: Math.round(b.x), bottom: Math.round(b.y + b.height) }; };
   const t0 = await bar();
-  // 1 输入框停在底边：设备台铺到底边（留 12 px），手机屏按高放满；输入框压在屏的下沿上，点它中间点到的是输入框
+  // 1 输入框停在底边：设备台铺到底边（留 12 px），手机屏按高放满，下沿与输入框叠在一起（谁在上面见 TC-CORE-197）
   await s.check(async () => {
     const stage = (await page.getByTestId('device-stage').boundingBox())!;
     const dock = (await page.locator('form.composer').boundingBox())!;
     const vh = page.viewportSize()!.height;
     expect(Math.abs(stage.y + stage.height - (vh - 12)) <= 1, `① 设备台底边应在 ${vh - 12}：${Math.round(stage.y + stage.height)}（输入框上沿 ${Math.round(dock.y)}）`);
-    expect(f0.y + f0.h > dock.y && Math.abs(f0.h - Math.min(844, stage.height)) <= 1, `① 手机屏应按设备台的高放满、下沿压在输入框底下：屏 ${JSON.stringify(f0)}，输入框上沿 ${Math.round(dock.y)}`);
-    const hit = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('form.composer'), [dock.x + dock.width / 2, dock.y + dock.height / 2]);
-    expect(hit, '① 输入框中间应点到输入框，不是设备');
+    expect(f0.y + f0.h > dock.y && Math.abs(f0.h - Math.min(844, stage.height)) <= 1, `① 手机屏应按设备台的高放满、下沿与输入框叠在一起：屏 ${JSON.stringify(f0)}，输入框上沿 ${Math.round(dock.y)}`);
   });
   // 2 收起输入框：设备不动
   await s.check(async () => {
@@ -1234,7 +1234,7 @@ await step('TC-CORE-194', async () => {
     await sleep(400);
   });
   s.done();
-  return `1440×900 手机屏 ${f0.w}×${f0.h}（${f0.scale.toFixed(2)} 倍），下沿压在输入框底下；收起、停到左边设备与工具条都不动，左边可用段从工具条下面起`;
+  return `1440×900 手机屏 ${f0.w}×${f0.h}（${f0.scale.toFixed(2)} 倍），下沿与输入框叠在一起；收起、停到左边设备与工具条都不动，左边可用段从工具条下面起`;
 });
 
 // ---------- TC-CORE-195 两栏浮在设备台上，开合不挪设备与工具条（v1.60） ----------
@@ -1279,6 +1279,221 @@ await step('TC-CORE-195', async () => {
   await s.check(async () => { await flip('fv-show-dir', 'fv-dir', true, '④'); await flip('fv-show-states', 'fv-states', true, '④'); });
   s.done();
   return `工具条在顶部那一行居中（上沿 ${l0.bar.y}），手机屏 ${l0.frame.w}×${l0.frame.h} 居中；收起、打开两栏时设备与工具条都不动`;
+});
+
+// ---------- TC-CORE-196 两栏标题行的收起钮（v1.61） ----------
+await step('TC-CORE-196', async () => {
+  const s = softly();
+  const { pid, app } = await notesApp('两栏收起钮');
+  const box = async (sel: string) => { const b = (await page.locator(sel).first().boundingBox())!; return [b.x, b.y, b.width, b.height].map(Math.round); };
+  const look = async () => [...await box('[data-testid="device-stage"] .draft-frame'), ...await box('[data-testid="fv-toolbar"]')];
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.tagName ?? null);
+  await openFull(pid, { surface: app.id });
+  await page.evaluate(() => { localStorage.setItem('quilt:fullview:dir', '1'); localStorage.setItem('quilt:fullview:states', '1'); });
+  await openFull(pid, { surface: app.id });
+  await deviceFrame();
+  await page.getByTestId('fv-states').waitFor({ timeout: 3000 });
+  await sleep(400);
+  const l0 = await look();
+  // 1～2 点栏里标题行的收起钮：这一栏收起，焦点交给工具条上对应的开合钮，设备与工具条不动
+  const hide = async (btn: string, col: string, toggle: string, n: string) => {
+    await page.getByTestId(btn).click();
+    await page.getByTestId(col).waitFor({ state: 'detached', timeout: 3000 });
+    await sleep(300);
+    const f = await focused();
+    expect(f === toggle, `${n} 焦点应落在 ${toggle}：实际 ${f}`);
+    expect((await page.getByTestId(toggle).getAttribute('aria-expanded')) === 'false', `${n} ${toggle} 的 aria-expanded 应为 false`);
+    const l = await look();
+    expect(l.every((v, i) => Math.abs(v - l0[i]) <= 1), `${n} 设备与工具条应不动：${l0} → ${l}`);
+  };
+  await s.check(() => hide('fv-dir-hide', 'fv-dir', 'fv-show-dir', '①'));
+  await s.check(() => hide('fv-states-hide', 'fv-states', 'fv-show-states', '②'));
+  // 3 窄窗口：状态栏是抽屉，抽屉标题行的收起钮关上它
+  await s.check(async () => {
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await page.getByTestId('fv-show-states').click();
+    await page.getByTestId('fv-states').waitFor({ timeout: 3000 });
+    await page.getByTestId('fv-states-hide').click();
+    await page.getByTestId('fv-states').waitFor({ state: 'detached', timeout: 3000 });
+    const f = await focused();
+    expect(f === 'fv-show-states', `③ 焦点应落在 fv-show-states：实际 ${f}`);
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  s.done();
+  return '标题行的收起钮收起两栏，焦点落在工具条的开合钮上，设备与工具条不动；窄窗口里关上状态抽屉';
+});
+
+// ---------- TC-CORE-197 屏与输入框叠在一起时屏在上面（v1.63） ----------
+await step('TC-CORE-197', async () => {
+  const s = softly();
+  const { pid, app } = await notesApp('屏在上面');
+  await openFull(pid, { surface: app.id });
+  await deviceFrame();
+  await sleep(400);
+  const rect = async (sel: string) => { const b = (await page.locator(sel).first().boundingBox())!; return { l: b.x, t: b.y, r: b.x + b.width, b: b.y + b.height }; };
+  // 重叠点：输入框与设备相交那一块的中心；露出点：输入框在设备左边那一截的中点、输入区的中线
+  const points = async (dragging = false) => {
+    const d = await rect('form.composer'); const f = await rect('[data-testid="device-stage"] .draft-frame'); const ta = await rect('[data-testid="composer-input"]');
+    const over = { x: (Math.max(d.l, f.l) + Math.min(d.r, f.r)) / 2, y: (Math.max(d.t, f.t) + Math.min(d.b, f.b)) / 2 };
+    expect(Math.max(d.l, f.l) < Math.min(d.r, f.r) && Math.max(d.t, f.t) < Math.min(d.b, f.b), `输入框与设备应叠在一起：输入框 ${JSON.stringify(d)}，设备 ${JSON.stringify(f)}`);
+    if (!dragging) expect(d.l < f.l, `输入框左边应露在设备外：输入框 ${d.l}，设备 ${f.l}`);
+    return { over, open: { x: (d.l + f.l) / 2, y: (ta.t + ta.b) / 2 }, frame: f };
+  };
+  const hit = (pt: { x: number; y: number }) => page.evaluate(([x, y]) => {
+    const el = document.elementFromPoint(x, y);
+    return el?.closest('[data-testid="composer-pill"]') ? 'pill' : el?.closest('.composer-dock') ? 'composer' : el?.closest('.draft-frame') ? 'device' : el?.tagName ?? null;
+  }, [pt.x, pt.y]);
+  const blur = () => page.locator('body').click({ position: { x: 5, y: 450 } });
+  const p0 = await points();
+  // 1 焦点不在输入框里：重叠处是屏，露出来的那截照常是输入框
+  await s.check(async () => {
+    await blur();
+    const [o, e] = [await hit(p0.over), await hit(p0.open)];
+    expect(o === 'device', `① 重叠点应点到设备：${o}`);
+    expect(e === 'composer', `① 露出点应点到输入框：${e}`);
+  });
+  // 2 点露出来的那截：输入框提到屏上面
+  await s.check(async () => {
+    await page.mouse.click(p0.open.x, p0.open.y);
+    const f = await page.evaluate(() => document.activeElement?.getAttribute('data-testid'));
+    expect(f === 'composer-input', `② 焦点应在输入区：${f}`);
+    const o = await hit(p0.over);
+    expect(o === 'composer', `② 重叠点应点到输入框：${o}`);
+  });
+  // 3 点回屏上：输入框退回屏下面
+  await s.check(async () => {
+    await page.mouse.click((p0.frame.l + p0.frame.r) / 2, p0.frame.t + 20);
+    await sleep(200);
+    const inside = await page.evaluate(() => !!document.activeElement?.closest('.composer-dock'));
+    expect(!inside, '③ 焦点应离开输入框');
+    const o = await hit(p0.over);
+    expect(o === 'device', `③ 重叠点应又点到设备：${o}`);
+  });
+  // 4 开着输入框的菜单时它在上面，关上后焦点回到把手、仍在上面
+  await s.check(async () => {
+    await blur();
+    await page.getByTestId('composer-grip').click();
+    await page.getByTestId('composer-dock-menu').waitFor({ timeout: 3000 });
+    const o = await hit(p0.over);
+    expect(o === 'composer', `④ 菜单开着时重叠点应点到输入框：${o}`);
+    await page.keyboard.press('Escape');
+    await page.getByTestId('composer-dock-menu').waitFor({ state: 'detached', timeout: 3000 });
+    const f = await page.evaluate(() => document.activeElement?.getAttribute('data-testid'));
+    const o2 = await hit(p0.over);
+    expect(f === 'composer-grip' && o2 === 'composer', `④ 关上后焦点应在把手、重叠点仍点到输入框：焦点 ${f}，点到 ${o2}`);
+  });
+  // 5 拖动中在上面（按下把手不挪焦点）；拖回原处松手
+  await s.check(async () => {
+    await blur();
+    const g = (await page.getByTestId('composer-grip').boundingBox())!;
+    const gx = g.x + g.width / 2; const gy = g.y + g.height / 2;
+    await page.mouse.move(gx, gy);
+    await page.mouse.down();
+    await page.mouse.move(gx + 30, gy, { steps: 3 });
+    await page.mouse.move(gx + 60, gy, { steps: 3 });
+    const p = await points(true);
+    const o = await hit(p.over);
+    await page.mouse.move(gx, gy, { steps: 6 });
+    await page.mouse.up();
+    await sleep(500);
+    expect(o === 'composer', `⑤ 拖动中重叠点应点到输入框：${o}`);
+    const d0 = await rect('form.composer');
+    const back = await points();
+    expect(Math.abs(back.over.x - p0.over.x) <= 1 && Math.abs(back.over.y - p0.over.y) <= 1, `⑤ 松手后输入框应停回原处：重叠点 ${JSON.stringify(p0.over)} → ${JSON.stringify(back.over)}，输入框 ${JSON.stringify(d0)}`);
+  });
+  // 6 收起后的胶囊在屏上面
+  await s.check(async () => {
+    await blur();
+    await page.keyboard.press('ControlOrMeta+Slash');
+    await page.getByTestId('composer-pill').waitFor({ timeout: 3000 });
+    await sleep(400);
+    const b = (await page.getByTestId('composer-pill').boundingBox())!;
+    const o = await hit({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+    expect(o === 'pill', `⑥ 胶囊中心应点到胶囊：${o}`);
+    await page.getByTestId('composer-pill').click();
+    await page.locator('form.composer').waitFor({ timeout: 3000 });
+  });
+  // 7 窄窗口：屏占满宽度，输入框照旧在上面
+  await s.check(async () => {
+    try {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openFull(pid, { surface: app.id });
+      await deviceFrame();
+      await sleep(400);
+      await blur();
+      const d = await rect('form.composer'); const f = await rect('[data-testid="device-stage"] .draft-frame');
+      const o = await hit({ x: (Math.max(d.l, f.l) + Math.min(d.r, f.r)) / 2, y: (Math.max(d.t, f.t) + Math.min(d.b, f.b)) / 2 });
+      expect(o === 'composer', `⑦ 390 宽时重叠点应点到输入框：${o}`);
+    } finally {
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
+  });
+  s.done();
+  return '焦点不在输入框里时重叠处是屏、露出来的那截照常可点；点进输入框、开着它的菜单、拖动中输入框在上面，点回屏上退回下面；胶囊在屏上面；390 宽时输入框在上面';
+});
+
+// ---------- TC-CORE-198 共享组件按端分开（ADR-043，v1.64） ----------
+await step('TC-CORE-198', async () => {
+  const s = softly();
+  const { pid, app, admin } = await notesApp('组件按端', { admin: true });
+  type Comp = { id: string; surfaceId: string; name: string; version: number; usedBy: string[]; previewUrl: string };
+  type Made = { component: Comp; applied: string[] } & Problem;
+  const bar = (text: string) => `<nav class="h-14 flex items-center gap-4 px-4 bg-surface border-b border-outline-variant"><a href="/with-bar" class="text-primary" aria-current="page">${text}</a></nav>`;
+  // 1 两端各建一个 TabBar；同一端再建撞名；端不是本项目的 404
+  const appBar = await post<Made>(`/v1/projects/${pid}/components`, { name: 'TabBar', html: bar('手机导航') });
+  const webBar = await post<Made>(`/v1/projects/${pid}/components`, { name: 'TabBar', html: bar('后台导航'), surfaceId: admin!.id });
+  const dup = await post<Made>(`/v1/projects/${pid}/components`, { name: 'TabBar', html: bar('又一个'), surfaceId: app.id });
+  const stranger = await post<Made>(`/v1/projects/${pid}/components`, { name: 'X', html: bar('X'), surfaceId: FAKE });
+  expect(appBar.status === 201 && appBar.body.component.surfaceId === app.id, `① 不带端应建在 App：${appBar.status} ${JSON.stringify(appBar.body).slice(0, 200)}`);
+  expect(webBar.status === 201 && webBar.body.component.surfaceId === admin!.id, `① 带后台应建在后台：${webBar.status} ${JSON.stringify(webBar.body).slice(0, 200)}`);
+  await s.check(() => expect(dup.status === 409 && dup.body.type === '/errors/component-name-taken', `① 同一端撞名应 409：${dup.status} ${dup.body.type}`));
+  await s.check(() => expect(stranger.status === 404, `① 别的项目的端应 404：${stranger.status}`));
+  // 2 两端各写一屏组件页，放同名占位：各展开各自那一端的
+  const page2 = `<div class="min-h-dvh flex flex-col bg-background text-on-background"><header class="h-16 px-6 flex items-center bg-surface"><h1 class="text-lg font-semibold">组件页</h1></header><nav data-component="TabBar"></nav><main class="flex-1 p-6"><p>正文</p></main></div>`;
+  const appPage = await writeScreen(pid, { name: '组件页', route: '/with-bar', html: page2 });
+  const webPage = await writeScreen(pid, { name: '组件页', route: '/with-bar', html: page2, surfaceId: admin!.id });
+  const html = async (sid: string) => (await (await fetch((await revisions(sid))[0].htmlUrl)).text());
+  const [appHtml, webHtml] = [await html(appPage), await html(webPage)];
+  await s.check(() => expect(appHtml.includes('手机导航') && !appHtml.includes('后台导航') && webHtml.includes('后台导航') && !webHtml.includes('手机导航'), `② 两端应各展开自己的 TabBar：App ${appHtml.includes('手机导航')}/${appHtml.includes('后台导航')}，后台 ${webHtml.includes('后台导航')}/${webHtml.includes('手机导航')}`));
+  const comps = () => detail(pid).then((d) => d.components as unknown as Comp[]);
+  await s.check(async () => {
+    const cs = await comps();
+    const a = cs.find((c) => c.id === appBar.body.component.id); const w = cs.find((c) => c.id === webBar.body.component.id);
+    expect(JSON.stringify(a?.usedBy) === JSON.stringify([appPage]) && JSON.stringify(w?.usedBy) === JSON.stringify([webPage]), `② usedBy 应各只有自己那一端的组件页：App ${JSON.stringify(a?.usedBy)}，后台 ${JSON.stringify(w?.usedBy)}`);
+  });
+  // 3 契约按端给组件
+  await s.check(async () => {
+    const shared = async (surfaceId?: string) => ((await callTool(mcp, 'quilt.get_design_contract', { projectId: pid, ...(surfaceId ? { surfaceId } : {}) })).json as { sharedComponents: { id: string }[] }).sharedComponents.map((c) => c.id);
+    const [onWeb, onFirst] = [await shared(admin!.id), await shared()];
+    expect(JSON.stringify(onWeb) === JSON.stringify([webBar.body.component.id]) && JSON.stringify(onFirst) === JSON.stringify([appBar.body.component.id]), `③ 契约应只列这一端的组件：后台 ${onWeb}，缺省 ${onFirst}`);
+    const listed = ((await callTool(mcp, 'quilt.get_project', { projectId: pid })).json as { components: { id: string; surfaceId: string }[] }).components;
+    const surfaceOf = (id: string) => listed.find((c) => c.id === id)?.surfaceId;
+    expect(surfaceOf(appBar.body.component.id) === app.id && surfaceOf(webBar.body.component.id) === admin!.id, `③ get_project 的组件应带所属端：${JSON.stringify(listed)}`);
+  });
+  // 4 改 App 的 TabBar：只回刷 App 的组件页
+  const webRevs = (await revisions(webPage)).length;
+  const upd = await patch<Made>(`/v1/components/${appBar.body.component.id}`, { html: bar('手机导航 2'), expectedVersion: appBar.body.component.version });
+  await s.check(async () => expect(upd.status === 200 && JSON.stringify(upd.body.applied) === JSON.stringify([appPage]) && (await revisions(webPage)).length === webRevs, `④ 只应回刷 App 的组件页：${upd.status} ${JSON.stringify(upd.body.applied)}，后台修订 ${webRevs}→${(await revisions(webPage)).length}`));
+  // 5 画布：两端各只有自己那一张组件卡
+  for (const [surface, comp, label] of [[app, appBar, 'App'], [admin!, webBar, '后台']] as const) {
+    await s.check(async () => {
+      await openCanvas(pid, surface.id);
+      const card = page.getByTestId('component-card');
+      await eventually(async () => expect(await card.count() === 1, `⑤ ${label} 画布上应只有一张组件卡：${await card.count()}`), 10000, 200);
+      const src = await card.locator('iframe').getAttribute('src');
+      expect(!!src && src.includes(`/${comp.body.component.id}?`), `⑤ ${label} 的组件卡应是这一端的 TabBar：${src}`);
+    });
+  }
+  // 6 从后台的组件页提取 header：落在后台，App 那屏一模一样的 header 不动
+  const appRevs = (await revisions(appPage)).length;
+  const qid = /<header[^>]*data-qid="(q\d+)"/.exec(await html(webPage))?.[1];
+  const head = await post<Made>(`/v1/projects/${pid}/components`, { name: 'Head', fromScreenId: webPage, qid });
+  await s.check(async () => expect(head.status === 201 && head.body.component.surfaceId === admin!.id && head.body.applied.includes(webPage) && (await revisions(appPage)).length === appRevs, `⑥ 提取应落在后台、不动 App：${head.status} ${head.body.component?.surfaceId === admin!.id}，App 修订 ${appRevs}→${(await revisions(appPage)).length}`));
+  // 7 删后台：后台的两个组件一起删，App 的留着
+  const gone = await del(`/v1/surfaces/${admin!.id}`);
+  await s.check(async () => { const cs = await comps(); expect(gone.status === 204 && cs.length === 1 && cs[0].id === appBar.body.component.id, `⑦ 删端后应只剩 App 的 TabBar：${gone.status} ${JSON.stringify(cs.map((c) => c.name))}`); });
+  s.done();
+  return '两端各有一个 TabBar、各自展开；契约、回刷、画布、提取都只看这一端；删端连这一端的组件一起删';
 });
 
 // ---------- 收尾 ----------

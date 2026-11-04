@@ -311,7 +311,7 @@ export function InspectorPanel({ screen, component, sel, sels = [], onRemoveSel,
             <Button size="sm" variant="primary" pending={saving} disabled={busy} onClick={save} title={t('inspector.saveTitle', { mod: MOD })} aria-keyshortcuts="Meta+S Control+S">{t('inspector.save')}</Button>
             <Button size="sm" variant="danger-ghost" pending={saving} disabled={busy} onClick={remove} title={t('inspector.deleteTitle')} aria-keyshortcuts="Delete Backspace">{t('inspector.deleteElement')}</Button>
           </div>
-          {/* 记为共享组件（REQ-EDIT-006）：把这个元素存成项目级组件，其他屏里对应的元素（同标签、同层级）可一并换成它。
+          {/* 记为共享组件（REQ-EDIT-006）：把这个元素存成这一端的组件（ADR-043），这一端其他屏里对应的元素（同标签、同层级）可一并换成它。
               目标本身就是组件时不显示——组件里不能再套组件（validateComponentHtml 也会拒） */}
           <div className={`space-y-1.5 border-t border-border-subtle pt-3${component ? ' hidden' : ''}`}>
             <div className="type-label font-semibold text-text-secondary">{t('inspector.make.title')}</div>

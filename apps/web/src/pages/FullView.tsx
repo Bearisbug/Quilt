@@ -218,13 +218,19 @@ export function FullView(p: {
   const barRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLElement>(null);
   useTopRowBar(barRef, stageRef, p.onTopRow, null, null);
+  // 栏里的收起钮点完就卸掉了：焦点交给工具条上对应的开合钮（它常驻），不掉回 body
+  const dirToggleRef = useRef<HTMLButtonElement>(null);
+  const statesToggleRef = useRef<HTMLButtonElement>(null);
+  const hideDir = () => { dirToggleRef.current?.focus(); cols.toggleDir(); };
+  const hideStates = () => { statesToggleRef.current?.focus(); cols.toggleStates(); };
   const busyName = current && p.busy.has(current.id) ? current.name : null;
   return (
     <>
       {cols.showDir && (
         <nav id="fullview-dir" aria-label={t('dir.label')} data-side="left" data-testid="fv-dir" className="fv-col chrome slide-in-left">
-          <div className="flex h-11 shrink-0 items-center gap-2 px-3.5">
+          <div className="flex h-11 shrink-0 items-center justify-between gap-2 pl-3.5 pr-1.5">
             <h2 className="type-label font-semibold text-text-primary">{t('dir.label')}</h2>
+            <IconButton size="xs" tip="bottom-end" label={t('page.hideDir')} data-testid="fv-dir-hide" onClick={hideDir}><PanelLeftClose size={16} aria-hidden="true" /></IconButton>
           </div>
           <div className="fv-body scroll-nav px-1.5">
             <ScreenDirectory chain={chain} expanded={chainOpen} onExpand={setChainOpen} sections={sections} currentId={currentId} groups={groups}
@@ -235,7 +241,7 @@ export function FullView(p: {
 
       {/* 两头是两栏的开合钮，常驻、图标随开合换（同草稿本的记录栏开关）：开合时工具条的宽不变 */}
       <div ref={barRef} data-testid="fv-toolbar" role="toolbar" aria-label={t('toolbar.label')} className="chrome absolute top-3 z-30 flex min-h-10 w-max min-w-0 items-center gap-1 rounded-lg px-1 py-0.5">
-        <IconButton size="xs" tip="bottom-start" label={cols.showDir ? t('page.hideDir') : t('page.showDir')} data-testid="fv-show-dir" aria-expanded={cols.showDir} aria-controls="fullview-dir" onClick={cols.toggleDir}>
+        <IconButton ref={dirToggleRef} size="xs" tip="bottom-start" label={cols.showDir ? t('page.hideDir') : t('page.showDir')} data-testid="fv-show-dir" aria-expanded={cols.showDir} aria-controls="fullview-dir" onClick={cols.toggleDir}>
           {cols.showDir ? <PanelLeftClose size={16} aria-hidden="true" /> : <PanelLeftOpen size={16} aria-hidden="true" />}
         </IconButton>
         {current && (
@@ -252,7 +258,7 @@ export function FullView(p: {
           </>
         )}
         <IconButton size="xs" tip="bottom" label={t('toolbar.toCanvas')} hint="⌥F" data-testid="fv-to-canvas" onClick={p.onToCanvas}><LayoutGrid size={16} aria-hidden="true" /></IconButton>
-        <IconButton size="xs" tip="bottom-end" label={cols.narrowStates ? t('toolbar.states') : cols.showStates ? t('page.hideStates') : t('page.showStates')} data-testid="fv-show-states" aria-expanded={cols.showStates} aria-controls="fullview-states" onClick={cols.toggleStates}>
+        <IconButton ref={statesToggleRef} size="xs" tip="bottom-end" label={cols.narrowStates ? t('toolbar.states') : cols.showStates ? t('page.hideStates') : t('page.showStates')} data-testid="fv-show-states" aria-expanded={cols.showStates} aria-controls="fullview-states" onClick={cols.toggleStates}>
           {cols.narrowStates ? <SlidersHorizontal size={16} aria-hidden="true" /> : cols.showStates ? <PanelRightClose size={16} aria-hidden="true" /> : <PanelRightOpen size={16} aria-hidden="true" />}
         </IconButton>
       </div>
@@ -279,8 +285,9 @@ export function FullView(p: {
 
       {cols.showStates && (
         <aside id="fullview-states" aria-label={t('states.surface', { name: surface.name })} data-side="right" data-testid="fv-states" className="fv-col chrome slide-in-right">
-          <div className="flex h-11 shrink-0 items-center gap-2 px-3.5">
+          <div className="flex h-11 shrink-0 items-center justify-between gap-2 pl-3.5 pr-1.5">
             <h2 className="type-label font-semibold text-text-primary">{t('toolbar.states')}</h2>
+            <IconButton size="xs" tip="bottom-end" label={t('page.hideStates')} data-testid="fv-states-hide" onClick={hideStates}><PanelRightClose size={16} aria-hidden="true" /></IconButton>
           </div>
           <div className="fv-body scroll px-2.5">
             <StatePanel

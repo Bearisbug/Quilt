@@ -8,10 +8,11 @@ import { verifyPreview } from '../lib/signing.ts';
 import { storage } from '../lib/storage.ts';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { withCurrentRuntime, withPaletteDarkMode, withOverlayStyle, withDraftComponentStyle, withLocalVendor, withSurfaceStates, buildPrelude, pickLocale, SCREEN_CSP, VENDOR, type Tokens, type SurfaceStates } from '@quilt/core';
+import { withCurrentRuntime, withPaletteDarkMode, withOverlayStyle, withDraftComponentStyle, withLocalVendor, withSurfaceStates, pickLocale, SCREEN_CSP, VENDOR, type SurfaceStates } from '@quilt/core';
 import { sketchbookName } from '../lib/locale.ts';
 import { readAsset } from '../services/assets.ts';
 import { componentPreviewDocument } from '../services/components.ts';
+import { preludeFor } from '../services/prelude.ts';
 import { DRAFT_ROOT_JS } from '../lib/screenshot.ts';
 import { requestLog } from '../lib/reqlog.ts';
 
@@ -47,8 +48,9 @@ for (const route of ['/p/:projectId/:id', '/c/:projectId/:id', '/a/:projectId/:i
 }
 const escapeText = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const retitle = (doc: string, title: string) => doc.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escapeText(title)}</title>`);
-// 画布可能从来源名单里任一种回环写法打开（§15）：frame-ancestors 列全，ACAO 回显名单内的请求 Origin
-const FRAME_ANCESTORS = requestSource.origins.join(' ');
+// 画布可能从来源名单里任一种回环写法打开（§15）：frame-ancestors 列全，ACAO 回显名单内的请求 Origin。
+// [::1] 不能写进 frame-ancestors：CSP 的来源表达式写不了 IPv6 字面量，浏览器丢掉这一项并在控制台报错
+const FRAME_ANCESTORS = requestSource.origins.filter((o) => !new URL(o).hostname.startsWith('[')).join(' ');
 
 previewApp.get('/p/:projectId/:screenId', async (c) => {
   const { projectId, screenId } = c.req.param();
@@ -90,13 +92,15 @@ previewApp.get('/c/:projectId/:componentId', async (c) => {
   if (!verifyPreview(c.req.query('t') ?? '', projectId)) return problem(c, 403, '/errors/preview-token-invalid', '预览签名无效或过期');
   const [row] = await db.select().from(schema.components).where(and(eq(schema.components.id, componentId), eq(schema.components.projectId, projectId)));
   if (!row) return problem(c, 404, '/errors/not-found', '组件不存在');
-  const [ds] = await db.select({ tokens: schema.designSystems.tokens }).from(schema.designSystems).where(eq(schema.designSystems.projectId, projectId));
+  const [ds] = await db.select({ tokens: schema.designSystems.tokens, designMd: schema.designSystems.designMd }).from(schema.designSystems).where(eq(schema.designSystems.projectId, projectId));
+  // 带组件那一端的全局块（ADR-005 v1.62、ADR-043）
+  const prelude = await preludeFor(ds, row.surfaceId);
   c.header('Content-Type', 'text/html; charset=utf-8');
   // 同 /p/：这份文档是每次请求现拼的（prelude 里带当前运行时与当前 token），缓存住等于把 Quilt 自己的代码冻在旧版
   c.header('Cache-Control', 'no-cache');
   c.header('Content-Security-Policy', `${SCREEN_CSP}; frame-ancestors ${FRAME_ANCESTORS}`);
   c.header('Referrer-Policy', 'no-referrer');
-  return c.body(withLocalVendor(componentPreviewDocument(row, buildPrelude(ds.tokens as Tokens))));
+  return c.body(withLocalVendor(componentPreviewDocument(row, prelude)));
 });
 
 // 项目素材（ADR-017）：不签名、不过期，凭 UUID 不可猜；URL 会被烤进修订 HTML，必须长期可用

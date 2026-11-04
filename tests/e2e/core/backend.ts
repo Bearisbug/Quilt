@@ -14,7 +14,8 @@ import { page, step, shot, blankSpot, STUB_RUNNER, uploadPng, idemKey, sleep079 
 type Scr082 = { id: string; name: string; route: string; x: number; y: number; variantOf: string | null; variantName: string | null; currentRevisionId: string | null; previewUrl: string | null };
 const detail082 = async (pid: string) => (await apiJson<{ screens: Scr082[] }>(`/v1/projects/${pid}`)).body;
 
-// TC-CORE-070 从 127.0.0.1 打开画布（§15 预览域）：frame-ancestors 列出来源名单展开出的全部 origin，/p/ 的 ACAO 回显名单内的请求 Origin
+// TC-CORE-070 从 127.0.0.1 打开画布（§15 预览域）：frame-ancestors 列出来源名单展开出的 localhost / 127.0.0.1 两种写法，不写 CSP 表达不了的 [::1]（v1.66）；
+// /p/ 的 ACAO 回显名单内的请求 Origin
 await step('TC-CORE-070', async () => {
   const { projectId: pid, screens } = seedJson<{ projectId: string; screens: { id: string }[] }>('seed:project', '--name', 'Loopback', '--device', 'mobile', '--screens', '3');
   const port = new URL(WEB).port;
@@ -25,11 +26,15 @@ await step('TC-CORE-070', async () => {
   const head = async (origin: string) => { const r = await fetch(u, { headers: { Origin: origin } }); await r.arrayBuffer(); return { status: r.status, csp: r.headers.get('content-security-policy') ?? '', acao: r.headers.get('access-control-allow-origin') }; };
   const h = await head(alt);
   const ancestors = /frame-ancestors ([^;]+)/.exec(h.csp)?.[1].trim().split(/\s+/) ?? [];
-  for (const o of [`http://localhost:${port}`, alt, `http://[::1]:${port}`]) expect(ancestors.includes(o), `frame-ancestors 缺 ${o}：${ancestors.join(' ')}`);
+  for (const o of [`http://localhost:${port}`, alt]) expect(ancestors.includes(o), `frame-ancestors 缺 ${o}：${ancestors.join(' ')}`);
+  expect(!ancestors.some((o) => o.includes('[')), `frame-ancestors 不该写 IPv6 字面量：${ancestors.join(' ')}`);
   expect(h.status === 200 && h.acao === alt, `带 ${alt} 的 Origin 取屏，ACAO 应回显它：${h.status} ${h.acao}`);
   const evil = await head('http://evil.example');
   expect(evil.acao !== 'http://evil.example', `名单外的 Origin 不该被回显：${evil.acao}`);
-  // 2 从 127.0.0.1 打开画布，双击 /s1 进交互：iframe 里加载出这一屏（修复前 frame-ancestors 拦下，iframe 是禁止图标）
+  // 2 从 127.0.0.1 打开画布，双击 /s1 进交互：iframe 里加载出这一屏（修复前 frame-ancestors 拦下，iframe 是禁止图标），控制台没有 CSP 报错
+  const cspErrors: string[] = [];
+  const onConsole = (m: import('playwright').ConsoleMessage) => { if (/Content-Security-Policy|source expression/.test(m.text())) cspErrors.push(m.text()); };
+  page.on('console', onConsole);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${alt}/p/${pid}`);
   await page.locator('[data-testid="screen-card"] img').first().waitFor({ timeout: 15000 });
@@ -38,6 +43,8 @@ await step('TC-CORE-070', async () => {
   const fl = page.frameLocator('.card.focused iframe');
   await eventually(async () => expect((await fl.locator('h1').innerText({ timeout: 1000 })).startsWith('Screen 1'), 'iframe 里不是 Screen 1'), 10000)
     .catch(() => { throw new Error('从 127.0.0.1 打开画布，交互态 iframe 10 s 内没加载出 Screen 1（被 frame-ancestors 拦下？）'); });
+  page.off('console', onConsole);
+  expect(cspErrors.length === 0, `聚焦时控制台不该有 CSP 报错：${cspErrors.join(' | ')}`);
   // 3 屏内跳到 /s2：父页跨源取目标屏 HTML 换进同一个 iframe（要 ACAO 放行 127.0.0.1 画布）
   const spot = await blankSpot(page);
   expect(!!spot, '找不到画布空白点');
@@ -49,7 +56,7 @@ await step('TC-CORE-070', async () => {
   await eventually(async () => expect((await fl.locator('h1').innerText()).startsWith('Screen 2'), 'iframe 内容未切到 Screen 2'), 10000);
   await page.keyboard.press('Escape');
   await shot(page, 'CORE-070');
-  return `frame-ancestors ${ancestors.length} 个 origin，ACAO 回显 ${alt}；从 ${alt} 打开画布交互态加载出 Screen 1，屏内跳转换到 Screen 2`;
+  return `frame-ancestors ${ancestors.join(' ')}，ACAO 回显 ${alt}；从 ${alt} 打开画布交互态加载出 Screen 1、控制台 CSP 报错 0 条，屏内跳转换到 Screen 2`;
 });
 
 // TC-CORE-071 截图浏览器（§16 进程启动、§17 Chromium）：浏览器还没起来时并发的截图共用一次启动；SIGKILL 重启后上次的截图浏览器被结束、临时目录删掉，

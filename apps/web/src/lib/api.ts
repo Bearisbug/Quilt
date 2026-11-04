@@ -107,7 +107,7 @@ export const api = {
   },
   // 共享组件（API-EDIT-004 / REQ-EDIT-006）：从屏里提取或直接给 HTML；改内容 / 改名带 expectedVersion，只挪位置不带
   components: {
-    create: (projectId: string, body: { name: string; html: string } | { name: string; fromScreenId: string; qid: string; applyToScreens?: boolean }) =>
+    create: (projectId: string, body: { name: string; html: string; surfaceId?: string } | { name: string; fromScreenId: string; qid: string; applyToScreens?: boolean }) =>
       call<ComponentSyncResult>(`/v1/projects/${projectId}/components`, { method: 'POST', body: JSON.stringify(body) }),
     patch: (id: string, body: { name?: string; html?: string; x?: number; y?: number; expectedVersion?: number }) =>
       call<ComponentSyncResult>(`/v1/components/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),

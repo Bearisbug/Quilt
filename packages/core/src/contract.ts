@@ -1,5 +1,6 @@
 import { COLOR_CLASS_NAMES, NEUTRAL_PALETTE, tokensFromSeed, type Tokens } from './tokens.ts';
 import { EDIT_BLOCK } from './edits.ts';
+import { designMdForPrompt } from './globals.ts';
 import { DEVICE_SIZE, type DeviceType, type Presentation } from './device.ts';
 import { componentPlacement, sharedComponentsSection, type SharedComponentCard } from './component-meta.ts';
 import type { DraftFrameChoice } from './schemas.ts';
@@ -135,7 +136,7 @@ ${deviceRules}
 ${craftRules(device)}
 
 DESIGN SYSTEM
-${designMd.trim()}
+${designMdForPrompt(designMd).trim()}
 
 COMPONENT RECIPES (reuse verbatim for consistency)
 ${recipes}
@@ -246,7 +247,7 @@ REFERENCE PROJECT: ${ref.app.name}${ref.app.brief?.trim() ? ` — ${ref.app.brie
 - Routes: ${routeList(ref.registry) || '(none yet)'}
 
 DESIGN SYSTEM
-${ref.designMd.trim()}
+${designMdForPrompt(ref.designMd).trim()}
 
 COMPONENT RECIPES (reuse verbatim for consistency)
 ${recipeLines(ref.components)}` : '';
@@ -393,7 +394,7 @@ HOW TO REPLY
 ${craftRules(args.device)}
 
 DESIGN SYSTEM
-${args.designMd.trim()}
+${designMdForPrompt(args.designMd).trim()}
 
 APP CONTEXT
 - App: ${args.app.name}${args.app.brief?.trim() ? ` — ${args.app.brief.trim()}` : ''}
@@ -440,7 +441,7 @@ STRUCTURE MUST BE EXTENSIBLE
 - Tag every item with data-slot="<name>" (screens fill per-screen content by slot) and data-part="<role>" (tab / label / indicator / …) so tests and the inspector can address the pieces.
 
 DESIGN SYSTEM
-${args.designMd.trim()}
+${designMdForPrompt(args.designMd).trim()}
 
 APP CONTEXT
 - App: ${args.app.name}${args.app.brief?.trim() ? ` — ${args.app.brief.trim()}` : ''}
@@ -509,7 +510,7 @@ Strictly valid JSON: double quotes, no trailing commas, no comments.`;
 }
 export function proposeDesignSystemUserPrompt(args: { instruction: string; designMd: string; tokens: Tokens; existing: string[]; sampleBody?: string }): string {
   const sample = args.sampleBody ? `\nA SCREEN AFTER THE INSTRUCTION WAS APPLIED (take actual values from here):\n${args.sampleBody}` : '';
-  return `INSTRUCTION:\n${args.instruction}\n\nCURRENT CONVENTIONS:\n${args.existing.length ? args.existing.map((c) => `- ${c}`).join('\n') : '(none)'}\n\nCURRENT TOKENS: seedColor=${args.tokens.colors.primary} fontFamily=${args.tokens.typography.fontFamily} radius.md=${args.tokens.radius.md}\n\nDESIGN.md:\n${args.designMd.trim()}${sample}`;
+  return `INSTRUCTION:\n${args.instruction}\n\nCURRENT CONVENTIONS:\n${args.existing.length ? args.existing.map((c) => `- ${c}`).join('\n') : '(none)'}\n\nCURRENT TOKENS: seedColor=${args.tokens.colors.primary} fontFamily=${args.tokens.typography.fontFamily} radius.md=${args.tokens.radius.md}\n\nDESIGN.md:\n${designMdForPrompt(args.designMd).trim()}${sample}`;
 }
 
 // 建议状态（REQ-CORE-051，作业 propose_states）：读这一端的页面表、应用简介与已有维度，建议几个全端共用的维度与事件；只产出提案，不落库

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
-import { COLOR_MODES, FONT_SOURCES, MAX_CONVENTIONS, fontFamilySchema, fontUrlSchema, paletteSchema, type ColorMode, type FontSource, type Palette } from '@quilt/core';
+import { COLOR_MODES, FONT_SOURCES, MAX_CONVENTIONS, fontFamilySchema, fontUrlSchema, paletteSchema, designMdSchema, type ColorMode, type FontSource, type Palette } from '@quilt/core';
 import { db, schema } from '../../db/client.ts';
 import { createJob } from '../../services/jobs.ts';
 import { ownedProject, jobDto, designSystemDto } from '../../services/projects.ts';
@@ -14,7 +14,7 @@ export function registerDesignTools(c: ToolCtx) {
   const { server, user, wrap, read, write, idem, requestId, runJob } = c;
 
   server.registerTool('quilt.get_design_contract', {
-    description: 'Machine-checkable design contract: tokens, allowed color classes, component recipes, shared components (place them by reference — see sharedComponents[].placement), rules, routes, DESIGN.md. Per surface (surfaceId, default the first): its device and viewport, its routes, and its app-wide states with the data-when rule for writing them.',
+    description: 'Machine-checkable design contract: tokens, allowed color classes, component recipes, the surface\'s shared components (place them by reference — see sharedComponents[].placement), rules, routes, DESIGN.md. Per surface (surfaceId, default the first): its device and viewport, its routes, and its app-wide states with the data-when rule for writing them.',
     inputSchema: { projectId: z.string().uuid(), surfaceId: z.string().uuid().optional() },
   }, wrap(async (a) => {
     read();
@@ -24,7 +24,7 @@ export function registerDesignTools(c: ToolCtx) {
   // 改设计系统（v0.42）：此前 MCP 只能读契约——本机 agent 按截图手写了 42 屏却没法让画布的色板对齐真机，
   // 严格契约换来的「改一次 token、全部屏跟着变」在 MCP 侧根本兑现不了。applyToScreens 顺带发一次确定性回刷（零模型调用）
   server.registerTool('quilt.update_design_system', {
-    description: 'Change this project\'s design system: seed color, font (fontFamily + fontSource google|system|url; fontUrl = an https stylesheet with @font-face when fontSource is url), radius scale, brand palette (exact hex per token key), color mode, DESIGN.md. Fenced ```css global blocks in DESIGN.md are the project\'s global stylesheet: injected into every screen\'s and component preview\'s <head> (after the token variables, before Tailwind), so screens and shared components reference its classes and variables instead of carrying their own <style>. Pass expectedVersion from quilt.get_design_contract. applyToScreens=true also re-bakes every existing screen with the new tokens (deterministic, no model calls) and returns the job.',
+    description: 'Change this project\'s design system: seed color, font (fontFamily + fontSource google|system|url; fontUrl = an https stylesheet with @font-face when fontSource is url), radius scale, brand palette (exact hex per token key), color mode, DESIGN.md. Fenced ```css global and ```js global blocks in DESIGN.md are the project\'s global stylesheet and script: injected into every screen\'s and component preview\'s <head> (styles after the token variables and before Tailwind; scripts after the Quilt runtime, before <body> is parsed, so wait for DOMContentLoaded or delegate events), so screens and shared components reference its classes, variables and functions instead of carrying their own <style>/<script>. Add surface=<surface name> after the language tag (quote names with spaces) to inject a block only into that surface. Limits: DESIGN.md without the global blocks ≤ 20000 chars; all global block code ≤ 200000 chars. Generation prompts only see a digest of the global blocks (their class, attribute, variable and function names), so describe how to use them in the DESIGN.md prose. Pass expectedVersion from quilt.get_design_contract. applyToScreens=true also re-bakes every existing screen with the new tokens (deterministic, no model calls) and returns the job.',
     inputSchema: {
       projectId: z.string().uuid(),
       expectedVersion: z.number().int().min(1),
@@ -35,7 +35,7 @@ export function registerDesignTools(c: ToolCtx) {
       radiusScale: z.enum(['sharp', 'default', 'round']).optional(),
       palette: paletteSchema.nullable().optional(),
       colorMode: z.enum(COLOR_MODES).optional(),
-      designMd: z.string().max(20000).optional(),
+      designMd: designMdSchema.optional(),
       // 约定节整体替换（v0.51）：quilt.propose_design_system 的产出经 agent 确认后从这里写回
       conventions: z.array(z.string().trim().min(1).max(300)).max(MAX_CONVENTIONS).optional(),
       applyToScreens: z.boolean().optional(),

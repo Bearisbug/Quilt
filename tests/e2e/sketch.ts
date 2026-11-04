@@ -2486,7 +2486,21 @@ await step('TC-CORE-189', async () => {
     expect(bg === 'rgb(24, 24, 27)' && icons === 1, `④ 断网时样式 ${bg}、图标 ${icons}`);
     return `${bg}、${icons} 个图标`;
   });
-  return `下载「${download.suggestedFilename()}」${Math.round(html.length / 1024)} KB；在线 ${online}、脚本等到库；断网 ${offline}`;
+  // 5 改成手机页再下载，在 1440×1000 里打开：页面放在 390×844 的 iframe 里摆在正中，里面的脚本照常等到外部库（v1.65）
+  const fr = await apiJson(`/v1/screens/${id}`, { method: 'PATCH', body: JSON.stringify({ frame: 'mobile' }) });
+  expect(fr.status === 200, `⑤ 改成手机页 ${fr.status}`);
+  const mobileFile = path.join(EVIDENCE, `run-${RUN}-draft-site-mobile.html`);
+  await writeFile(mobileFile, (await fetchExport((await exportDraft(sb, id)).id)).html);
+  const phone = await openExport(mobileFile, { viewport: { width: 1440, height: 1000 } }, async (p) => {
+    await eventually(async () => expect(p.frames().length === 2, `⑤ 应有一个 iframe：${p.frames().length - 1}`));
+    const f = p.frames().find((x) => x !== p.mainFrame())!;
+    await eventually(async () => expect((await f.locator('#lib-out').innerText()) === 'lib-ok', `⑤ iframe 里的脚本没等到外部库：${await f.locator('#lib-out').innerText()}`), 5000, 100);
+    const b = await p.evaluate(() => { const r = document.querySelector('iframe')!.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), cx: Math.round(r.left + r.width / 2), cy: Math.round(r.top + r.height / 2) }; });
+    const vw = await f.evaluate(() => innerWidth);
+    expect(b.w === 390 && b.h === 844 && b.cx === 720 && b.cy === 500 && vw === 390, `⑤ 外框 ${JSON.stringify({ ...b, vw })}`);
+    return `${b.w}×${b.h}`;
+  });
+  return `下载「${download.suggestedFilename()}」${Math.round(html.length / 1024)} KB；在线 ${online}、脚本等到库；断网 ${offline}；改成手机页后外框 ${phone}`;
 });
 
 await step('TC-CORE-190', async () => {

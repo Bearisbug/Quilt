@@ -7,7 +7,7 @@ import { archiveProject, saveArchive } from './record.ts';
 import { notifyCanvas } from '../lib/events.ts';
 import { signPreview, stableExpiry } from '../lib/signing.ts';
 import { requestLocale, sketchbookName } from '../lib/locale.ts';
-import { tokensFromSeed, globalCssOf, newProjectDesign, shotSpecFor, L, type DeviceType, type ProjectDto, type ProjectDetailDto, type DesignSystemDto, type ScreenDto, type LinkDto, type JobDto, type JobRunner, RADIUS_SCALES, type Palette, type ColorMode, type FontSource, type Presentation, type ProjectKind, type DraftFrame, type RevisionStates } from '@quilt/core';
+import { tokensFromSeed, newProjectDesign, shotSpecFor, L, type DeviceType, type ProjectDto, type ProjectDetailDto, type DesignSystemDto, type ScreenDto, type LinkDto, type JobDto, type JobRunner, RADIUS_SCALES, type Palette, type ColorMode, type FontSource, type Presentation, type ProjectKind, type DraftFrame, type RevisionStates } from '@quilt/core';
 import { insertFirstSurface, surfacesOf, surfaceDto, type SurfaceRow } from './surfaces.ts';
 
 export type ProjectRow = typeof schema.projects.$inferSelect;
@@ -31,7 +31,7 @@ export async function createProject(ownerId: string, input: { name: string; devi
     const palette = (preset?.palette as Palette | null) ?? fresh?.palette ?? null;
     const colorMode = (preset?.colorMode as ColorMode) ?? 'light';
     const tokens = preset
-      ? tokensFromSeed(seedColor, { fontFamily: preset.fontFamily, fontSource: preset.fontSource as FontSource, fontUrl: preset.fontUrl, radiusScale: preset.radiusScale as keyof typeof RADIUS_SCALES, palette: palette?.[colorMode], colorMode, globalCss: globalCssOf(preset.designMd) })
+      ? tokensFromSeed(seedColor, { fontFamily: preset.fontFamily, fontSource: preset.fontSource as FontSource, fontUrl: preset.fontUrl, radiusScale: preset.radiusScale as keyof typeof RADIUS_SCALES, palette: palette?.[colorMode], colorMode })
       : fresh!.tokens;
     const [ds] = await tx.insert(schema.designSystems).values({
       projectId: project.id, seedColor, tokens, palette, colorMode,
@@ -150,9 +150,9 @@ export async function getProjectDetail(ownerId: string, projectId: string): Prom
   const linkRows = await db.select().from(schema.links).where(eq(schema.links.projectId, projectId));
   const activeJobs = await db.select().from(schema.generationJobs).where(and(eq(schema.generationJobs.projectId, projectId), inArray(schema.generationJobs.status, ['queued', 'running'])));
   const links: LinkDto[] = linkRows.map((l) => ({ fromScreenId: l.fromScreenId, qid: l.elementQid, href: l.href, toScreenId: l.toScreenId }));
-  const { componentRows, componentDtos } = await import('./components.ts');
+  const { projectComponentRows, componentDtos } = await import('./components.ts');
   const { assetsOf } = await import('./assets.ts');
   // 素材随详情一起给（v0.35 REQ-CORE-019）：风格指南卡片与设计系统面板用的是同一份，分两次取会各刷各的
   // 共享组件也随详情走（v0.46 REQ-EDIT-006）：画布上的组件卡与输入框的目标标签都从这一份读
-  return { project: projectDto(project), designSystem: designSystemDto(ds), surfaces: surfaces.map(surfaceDto), screens: await screenDtos(project, rows, surfaces), links, activeJobs: activeJobs.map(jobDto), assets: await assetsOf(project.id), components: await componentDtos(project, await componentRows(project.id)) };
+  return { project: projectDto(project), designSystem: designSystemDto(ds), surfaces: surfaces.map(surfaceDto), screens: await screenDtos(project, rows, surfaces), links, activeJobs: activeJobs.map(jobDto), assets: await assetsOf(project.id), components: await componentDtos(project, await projectComponentRows(project.id)) };
 }

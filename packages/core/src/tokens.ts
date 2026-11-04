@@ -19,14 +19,7 @@ export type Tokens = {
   spacing: { base: number };
   // fontSource / fontUrl 是 v0.44 加的，更早的行没有：读时缺省按 google（见 fonts.ts）
   typography: { fontFamily: string; fontSource?: FontSource; fontUrl?: string | null; scale: string[] };
-  // 全局样式（v1.57 ADR-005）：DESIGN.md 里 ```css global 代码块的内容，写设计系统时抽出来，prelude 与导出件原样输出
-  globalCss?: string;
 };
-
-/** DESIGN.md 里语言标 `css global` 的代码块按出现顺序拼接；`</style` 改写成 `<\/style`，免得在 <style> 里提前闭合 */
-export function globalCssOf(designMd: string): string {
-  return [...designMd.matchAll(/^```css global[ \t]*\n([\s\S]*?)^```/gm)].map((m) => m[1].trim()).filter(Boolean).join('\n').replace(/<\/style/gi, '<\\/style');
-}
 
 // token 色的 RGB 三元组（v0.65）：Tailwind 的透明度修饰符（bg-primary/40）要靠 rgb(var(--x-rgb) / <alpha-value>) 才生效，
 // 只给 var(--color-x) 时它会静默丢掉整个类
@@ -78,7 +71,7 @@ const semanticPair = (hue: number, mode: ColorMode) => {
 
 export function tokensFromSeed(
   seedColor: string,
-  opts: { fontFamily?: string; fontSource?: FontSource; fontUrl?: string | null; radiusScale?: keyof typeof RADIUS_SCALES; palette?: Partial<Record<TokenColorKey, string>>; colorMode?: ColorMode; globalCss?: string } = {},
+  opts: { fontFamily?: string; fontSource?: FontSource; fontUrl?: string | null; radiusScale?: keyof typeof RADIUS_SCALES; palette?: Partial<Record<TokenColorKey, string>>; colorMode?: ColorMode } = {},
 ): Tokens {
   // 派生底座按模式取方案（`REQ-EDIT-005`「亮 / 暗各一套」）：色板只覆盖一部分键，底座固定用 light 时暗色模式下
   // 没覆盖的键就是亮色值——深底上冒出近白的 surface-variant，撞上浅色的 on-* 文字就读不出来
@@ -105,6 +98,5 @@ export function tokensFromSeed(
       fontFamily: opts.fontFamily ?? 'Inter', fontSource: opts.fontSource ?? 'google', fontUrl: opts.fontSource === 'url' ? (opts.fontUrl ?? null) : null,
       scale: ['text-xs', 'text-sm', 'text-base', 'text-lg', 'text-xl', 'text-2xl', 'text-3xl'],
     },
-    ...(opts.globalCss ? { globalCss: opts.globalCss } : {}),
   };
 }

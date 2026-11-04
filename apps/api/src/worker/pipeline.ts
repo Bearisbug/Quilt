@@ -18,11 +18,12 @@ import { screenDtos } from '../services/projects.ts';
 import { timeoutFor, modelAborts, enqueueScreenshot } from '../services/jobs.ts';
 import { runChatTurn, ChatFailure } from './chat.ts';
 import { failJob } from './failJob.ts';
-import { sharedComponentsOf, componentCards, reflowComponent, componentInstructions } from '../services/components.ts';
+import { sharedComponentsOf, componentRows, componentCards, componentUsers, reflowComponent, componentInstructions } from '../services/components.ts';
 import { surfacesOf, type SurfaceRow } from '../services/surfaces.ts';
+import { preludeCache, globalsFor } from '../services/prelude.ts';
 import { nextDraftRoute, draftReference, DRAFT_LINT_REPORT } from '../services/sketchbook.ts';
 import {
-  buildPrelude, lintScreenBody, injectQids, reconcileQids, applyEdits, parseEditBlocks, assembleDocument, extractBody, stripFences, buildPrototypeDocument, buildDraftDocument, replaceSubtree, extractLinks,
+  globalCodeFor, lintScreenBody, injectQids, reconcileQids, applyEdits, parseEditBlocks, assembleDocument, extractBody, stripFences, buildPrototypeDocument, buildDraftDocument, replaceSubtree, extractLinks,
   expandComponents, validateComponentHtml, classifyComponentHtml, componentSummary, componentSystemPrompt, componentUserPrompt,
   type ProjectAsset, type SketchReference,
   OVERLAY_SCREEN_NOTE, screenSystemPrompt, planSystemPrompt, planUserPrompt, planOneScreenSystemPrompt, planOneScreenUserPrompt, screenUserPrompt, editUserPrompt, editPatchUserPrompt, subtreeUserPrompt, subtreeBlocksUserPrompt, subtreeBlocksRetryNote, NEEDS_OUTER_RE, parseQuiltBlocks, type QuiltBlock, linkRepairPrompt,
@@ -54,8 +55,9 @@ async function runExportPrototype(ctx: Ctx): Promise<string> {
     exportScreens.push({ route: s.route, name: s.name, body: extractBody((await storage.get(rev.htmlKey)).toString('utf8')), presentation: s.presentation as 'push' | 'overlay' });
   }
   if (!exportScreens.length) throw new JobFailure('validation', 'project has no screens to export');
-  const [tailwindCss, lucide] = await Promise.all([extractTailwindCss(ctx.prelude, exportScreens.map((s) => s.body)), lucideJs()]);
-  const html = buildPrototypeDocument({ title: `${ctx.project.name}${ctx.surface && (await surfacesOf(ctx.project.id)).length > 1 ? ` · ${ctx.surface.name}` : ''} · prototype`, tokens: ctx.tokens, screens: exportScreens, tailwindCss, lucideJs: lucide, states: (ctx.surface?.states as SurfaceStates | undefined) ?? null });
+  const surfaceId = ctx.surface?.id ?? null;
+  const [tailwindCss, lucide, globals] = await Promise.all([extractTailwindCss(await ctx.prelude(surfaceId), exportScreens.map((s) => s.body)), lucideJs(), globalsFor(ctx.ds, surfaceId)]);
+  const html = buildPrototypeDocument({ title: `${ctx.project.name}${ctx.surface && (await surfacesOf(ctx.project.id)).length > 1 ? ` · ${ctx.surface.name}` : ''} · prototype`, tokens: ctx.tokens, globals, screens: exportScreens, tailwindCss, lucideJs: lucide, states: (ctx.surface?.states as SurfaceStates | undefined) ?? null, phone: ctx.device === 'mobile' });
   const key = objectKeys.exportHtml(ctx.project.id, ctx.job.id);
   await storage.put(key, html, 'text/html; charset=utf-8');
   await emitJobEvent(ctx.job.id, 'progress', { stage: 'exported', screens: exportScreens.length, bytes: Buffer.byteLength(html) });
@@ -69,8 +71,8 @@ async function exportDraft(ctx: Ctx, draftId: string): Promise<string> {
   const [rev] = await db.select().from(schema.screenRevisions).where(eq(schema.screenRevisions.id, draft.currentRevisionId));
   const body = extractBody((await storage.get(rev.htmlKey)).toString('utf8'));
   const ref = await draftReference(draft.refProjectId);
-  const [tailwindCss, lucide] = await Promise.all([extractTailwindCss(ref?.prelude ?? ctx.prelude, [body]), lucideJs()]);
-  const html = buildDraftDocument({ title: draft.name, tokens: (ref?.ds.tokens as Tokens | undefined) ?? ctx.tokens, body, tailwindCss, lucideJs: lucide, component: shotSpecFor(ctx.project, draft).rootOnly });
+  const [tailwindCss, lucide] = await Promise.all([extractTailwindCss(ref?.prelude ?? await ctx.prelude(null), [body]), lucideJs()]);
+  const html = buildDraftDocument({ title: draft.name, tokens: (ref?.ds.tokens as Tokens | undefined) ?? ctx.tokens, globals: globalCodeFor((ref?.ds ?? ctx.ds).designMd, null), body, tailwindCss, lucideJs: lucide, component: shotSpecFor(ctx.project, draft).rootOnly, phone: draft.frame === 'mobile' });
   const key = objectKeys.exportHtml(ctx.project.id, ctx.job.id);
   await storage.put(key, html, 'text/html; charset=utf-8');
   await emitJobEvent(ctx.job.id, 'progress', { stage: 'exported', screens: 1, bytes: Buffer.byteLength(html) });
@@ -80,7 +82,9 @@ async function exportDraft(ctx: Ctx, draftId: string): Promise<string> {
 type JobRow = typeof schema.generationJobs.$inferSelect;
 type Ctx = {
   job: JobRow; project: typeof schema.projects.$inferSelect; ds: typeof schema.designSystems.$inferSelect;
-  device: DeviceType; tokens: Tokens; prelude: string; signal: AbortSignal;
+  device: DeviceType; tokens: Tokens; signal: AbortSignal;
+  // 落库用的 prelude：按屏所在的端取全局块（ADR-005 v1.62）；有参照项目的草稿换成参照项目的
+  prelude: (surfaceId: string | null) => Promise<string>;
   // 这一轮落在哪一端（REQ-CORE-049）：造屏取 input.surfaceId，改屏取目标屏所在的端；草稿本为 null。device 取它的设备
   surface: SurfaceRow | null;
   usage: { tokensIn: number; tokensOut: number; screens: number; cacheRead: number; cacheWrite: number };
@@ -115,9 +119,12 @@ function assertNotAborted(ctx: Ctx) {
 
 // 共享组件占位（REQ-EDIT-006）在落修订前一刻按最新组件展开：模型一跑几分钟，这期间改的组件在回刷时跳过了这屏（它有在跑作业），
 // 拿作业开跑时的组件快照展开，这屏就永久停在旧版
-async function expandLatest(ctx: Ctx, body: string, route: string): Promise<string> {
-  return expandComponents(body, await sharedComponentsOf(ctx.project.id), route).html;
+// 只展开这屏那一端的组件（ADR-043）
+async function expandLatest(screen: { surfaceId: string | null; route: string }, body: string): Promise<string> {
+  return expandComponents(body, await sharedComponentsOf(screen.surfaceId), screen.route).html;
 }
+// 提示词里的组件卡只列这一轮那一端的组件（ADR-043）；草稿本没有端，没有组件
+const surfaceCards = async (ctx: Ctx, full: { ids?: string[]; screenIds?: string[] }) => componentCards(await componentRows(ctx.surface?.id ?? null), full);
 
 // 参考图只跟第一次出屏 / 改屏的调用走；修复轮是「按 lint 违规改你上一版 HTML」，
 // 再把图塞一遍既多花 token 又会把模型往复刻方向带（REQ-CORE-012）
@@ -258,7 +265,7 @@ async function draftSystem(ctx: Ctx, draft: { frame: string | null; refProjectId
   const found = await draftReference(draft.refProjectId);
   let ref: SketchReference | undefined;
   if (found) {
-    ctx.prelude = found.prelude;
+    ctx.prelude = async () => found.prelude;
     ctx.draftReferenced = true;
     ref = { app: { name: found.project.name, description: 'existing app', brief: found.project.brief }, tokens: found.ds.tokens as Tokens, designMd: found.ds.designMd, components: found.ds.components as ComponentRecipe[], registry: await registry(ctx, found.project.id) };
   }
@@ -271,7 +278,7 @@ async function produceScreen(ctx: Ctx, args: { screenId: string; system: string;
   const raw = args.body ?? await llmCall(ctx, 'screen', args.system, args.prompt!, args.model, true);
   const [screen] = await db.select().from(schema.screens).where(eq(schema.screens.id, args.screenId));
   // 共享组件占位在这里展开成正式 HTML，再 lint、再打 qid——模型手写的副本也会被盖成正式版
-  const body = await expandLatest(ctx, stripFences(raw), screen.route);
+  const body = await expandLatest(screen, stripFences(raw));
   const sketch = ctx.project.kind === 'sketchbook';
   const withQids = args.sourceKind === 'edit' ? reconcileQids(body) : injectQids(body);
   // v0.43：偏离设计契约不再触发修复回合，也不再让作业失败——token 是共享词汇表，不是判分标准。
@@ -283,7 +290,7 @@ async function produceScreen(ctx: Ctx, args: { screenId: string; system: string;
     report = lintScreenBody(body, routes, true);
     report = lintScreenBody(withQids, routes, report.firstTry); // 违规带上 qid
   }
-  const html = assembleDocument(withQids, ctx.prelude, `${ctx.project.name} · ${screen.name}`);
+  const html = assembleDocument(withQids, await ctx.prelude(screen.surfaceId), `${ctx.project.name} · ${screen.name}`);
   assertNotAborted(ctx);
   const rev = await db.transaction(async (tx) => {
     const created = await createRevision(tx, { projectId: ctx.project.id, screenId: args.screenId, html, sourceKind: args.sourceKind, jobId: ctx.job.id, lintReport: report, expectedRevisionId: args.expectedRevisionId, parentRevisionId: args.parentRevisionId, candidateIndex: args.candidateIndex, advanceCurrent: args.advanceCurrent });
@@ -405,7 +412,7 @@ async function runGenerate(ctx: Ctx) {
   const reg = await registry(ctx);
   const sourceId = base?.id ?? input.fromScreenId ?? existingRows.find((s) => s.route === entryFrom)?.id ?? null;
   // 共享组件卡（REQ-EDIT-006）：每个组件一张卡，框选的那些附完整 HTML
-  const system = screenSystemPrompt(a, ctx.device, ctx.tokens, ctx.ds.designMd, ctx.ds.components as ComponentRecipe[], reg, await references(ctx, { sourceScreenId: sourceId, variant: !!base }), ctx.assets, await componentCards(ctx.project.id, { ids: input.componentIds }), surfaceStates(ctx));
+  const system = screenSystemPrompt(a, ctx.device, ctx.tokens, ctx.ds.designMd, ctx.ds.components as ComponentRecipe[], reg, await references(ctx, { sourceScreenId: sourceId, variant: !!base }), ctx.assets, await surfaceCards(ctx, { ids: input.componentIds }), surfaceStates(ctx));
   const tasks = created.flatMap((c) => Array.from({ length: versions }, (_, i) => ({ c, i })));
   ctx.planned = tasks.length;
   try {
@@ -492,7 +499,7 @@ async function runEditScreens(ctx: Ctx) {
   // 草稿（REQ-CORE-040）换草稿提示词，不带屏注册表、参考屏与组件卡；草稿本的改恰好一张（INV-CORE-003），画框与参照项目取这张的
   const system = ctx.project.kind === 'sketchbook'
     ? await draftSystem(ctx, targets[0])
-    : screenSystemPrompt(app(ctx, 'existing app being revised'), ctx.device, ctx.tokens, ctx.ds.designMd, ctx.ds.components as ComponentRecipe[], await registry(ctx), await references(ctx, { omitScreenId: targets.length === 1 ? targets[0].id : undefined }), ctx.assets, await componentCards(ctx.project.id, { ids: input.componentIds, screenIds: targets.map((s) => s.id) }), surfaceStates(ctx));
+    : screenSystemPrompt(app(ctx, 'existing app being revised'), ctx.device, ctx.tokens, ctx.ds.designMd, ctx.ds.components as ComponentRecipe[], await registry(ctx), await references(ctx, { omitScreenId: targets.length === 1 ? targets[0].id : undefined }), ctx.assets, await surfaceCards(ctx, { ids: input.componentIds, screenIds: targets.map((s) => s.id) }), surfaceStates(ctx));
   const prepared = await Promise.all(targets.map(async (screen) => {
     const [rev] = await db.select().from(schema.screenRevisions).where(eq(schema.screenRevisions.id, screen.currentRevisionId!));
     const body = extractBody((await storage.get(rev.htmlKey)).toString('utf8'));
@@ -586,7 +593,7 @@ async function runRegenerateSubtree(ctx: Ctx) {
   const routes = reg.map((r) => r.route);
   const system = sketch
     ? await draftSystem(ctx, screen)
-    : screenSystemPrompt(app(ctx, 'existing app being revised'), ctx.device, ctx.tokens, ctx.ds.designMd, ctx.ds.components as ComponentRecipe[], reg, [], ctx.assets, await componentCards(ctx.project.id, { screenIds: [screen.id] }), surfaceStates(ctx));
+    : screenSystemPrompt(app(ctx, 'existing app being revised'), ctx.device, ctx.tokens, ctx.ds.designMd, ctx.ds.components as ComponentRecipe[], reg, [], ctx.assets, await surfaceCards(ctx, { screenIds: [screen.id] }), surfaceStates(ctx));
   const { parseHTML } = await import('linkedom');
   const { document } = parseHTML(`<!doctype html><html><body>${body}</body></html>`);
   const qids = input.qids ?? [input.qid];
@@ -621,10 +628,10 @@ async function runRegenerateSubtree(ctx: Ctx) {
     replaced = { body: r.body, newQids: [...replaced.newQids, ...r.newQids] };
   }
   // 共享组件（REQ-EDIT-006）：新片段里放的占位在这里展开；实例根沿用 qid、新子树接着编号
-  const expanded = await expandLatest(ctx, replaced.body, screen.route);
+  const expanded = await expandLatest(screen, replaced.body);
   // v0.43：同 produceScreen——偏离只记录，不为它再烧一次调用；草稿没有设计契约可偏离，记空报告
   const report = sketch ? DRAFT_LINT_REPORT : lintScreenBody(expanded, routes, true);
-  const html = assembleDocument(expanded, ctx.prelude, `${ctx.project.name} · ${screen.name}`);
+  const html = assembleDocument(expanded, await ctx.prelude(screen.surfaceId), `${ctx.project.name} · ${screen.name}`);
   assertNotAborted(ctx);
   const created = await db.transaction((tx) => createRevision(tx, { projectId: ctx.project.id, screenId: screen.id, html, sourceKind: 'subtree', jobId: ctx.job.id, lintReport: report, expectedRevisionId: input.expectedRevisionId }));
   if (!created) throw new JobFailure('validation', 'revision conflict');
@@ -642,7 +649,7 @@ async function runApplyDesignSystem(ctx: Ctx) {
     if (!screen.currentRevisionId || ctx.signal.aborted) return;
     const [rev] = await db.select().from(schema.screenRevisions).where(eq(schema.screenRevisions.id, screen.currentRevisionId));
     const body = extractBody((await storage.get(rev.htmlKey)).toString('utf8'));
-    const html = assembleDocument(body, ctx.prelude, `${ctx.project.name} · ${screen.name}`);
+    const html = assembleDocument(body, await ctx.prelude(screen.surfaceId), `${ctx.project.name} · ${screen.name}`);
     const created = await db.transaction((tx) => createRevision(tx, { projectId: ctx.project.id, screenId: screen.id, html, sourceKind: 'apply_ds', jobId: ctx.job.id, lintReport: rev.lintReport, expectedRevisionId: screen.currentRevisionId }));
     if (!created) return;
     ctx.produced.push({ screenId: screen.id, revisionId: created.id, lintPassed: (rev.lintReport as { passed?: boolean }).passed !== false });
@@ -656,8 +663,7 @@ async function runEditComponent(ctx: Ctx): Promise<{ component: string; applied:
   const input = inputOf(ctx.job, 'edit_component');
   const [comp] = await db.select().from(schema.components).where(and(eq(schema.components.id, input.componentId), eq(schema.components.projectId, ctx.project.id)));
   if (!comp) throw new JobFailure('validation', 'component not found');
-  const uses = await db.select({ name: schema.screens.name }).from(schema.componentUses).innerJoin(schema.screens, eq(schema.screens.id, schema.componentUses.screenId))
-    .where(and(eq(schema.componentUses.projectId, ctx.project.id), eq(schema.componentUses.name, comp.name)));
+  const uses = await componentUsers(comp, comp.name);
   const system = componentSystemPrompt({ app: app(ctx, 'existing app being revised'), device: ctx.device, tokens: ctx.tokens, designMd: ctx.ds.designMd, registry: await registry(ctx) });
   const prompt = componentUserPrompt({ name: comp.name, instruction: input.prompt, currentHtml: comp.html, usedBy: uses.map((u) => u.name), prior: await componentInstructions(ctx.project.id, comp.id) });
   let out = stripFences(await llmCall(ctx, 'component', system, prompt, undefined, true));
@@ -672,7 +678,7 @@ async function runEditComponent(ctx: Ctx): Promise<{ component: string; applied:
     .set({ html: c.html, summary: componentSummary(c.html), activeClass: c.activeClass, inactiveClass: c.inactiveClass, version: comp.version + 1, updatedAt: new Date() })
     .where(and(eq(schema.components.id, comp.id), eq(schema.components.version, comp.version))).returning();
   if (!updated) throw new JobFailure('validation', '组件在这一轮里被别处改过，重新发一次');
-  const { applied, skipped } = await reflowComponent(ctx.project.id, updated, { jobId: ctx.job.id });
+  const { applied, skipped } = await reflowComponent(updated, { jobId: ctx.job.id });
   await emitJobEvent(ctx.job.id, 'progress', { stage: 'component_synced', screens: applied.length });
   for (const a of applied) {
     ctx.produced.push({ screenId: a.screenId, revisionId: a.revisionId, lintPassed: true });
@@ -746,9 +752,9 @@ async function repaintScreens(job: JobRow): Promise<number> {
     return ids === 'all' ? rows.length : rows.filter((r) => ids.includes(r.id)).length;
   }
   if (job.kind === 'edit_component') {
-    const [comp] = await db.select({ name: schema.components.name }).from(schema.components).where(eq(schema.components.id, (job.input as { componentId: string }).componentId));
+    const [comp] = await db.select().from(schema.components).where(eq(schema.components.id, (job.input as { componentId: string }).componentId));
     if (!comp) return 0;
-    return (await db.select({ id: schema.componentUses.screenId }).from(schema.componentUses).where(and(eq(schema.componentUses.projectId, job.projectId), eq(schema.componentUses.name, comp.name)))).length;
+    return (await componentUsers(comp, comp.name)).length;
   }
   return 0;
 }
@@ -792,8 +798,8 @@ async function runClaimed(claimed: JobRow): Promise<void> {
   const job = claimed; const jobId = claimed.id;
   const [project] = await db.select().from(schema.projects).where(eq(schema.projects.id, job.projectId));
   const [ds] = await db.select().from(schema.designSystems).where(eq(schema.designSystems.projectId, job.projectId));
-  // 这一轮落在哪一端（REQ-CORE-049）：造屏、导出、建议状态取输入里的 surfaceId（建作业时已定），改屏取目标屏所在的端；
-  // 其余作业（套设计系统、改组件、聊天）不落在某一端。领取时端已被删 → 作业失败，不在别的端里造
+  // 这一轮落在哪一端（REQ-CORE-049）：造屏、导出、建议状态取输入里的 surfaceId（建作业时已定），改屏取目标屏所在的端，改组件取组件那一端；
+  // 其余作业（套设计系统、聊天）不落在某一端。领取时端已被删 → 作业失败，不在别的端里造
   const surface = project.kind === 'app' ? await jobSurface(claimed) : null;
   const device = ((surface || null)?.deviceType ?? project.deviceType) as DeviceType;
   const tokens = ds.tokens as Tokens;
@@ -812,7 +818,7 @@ async function runClaimed(claimed: JobRow): Promise<void> {
   }
   const images = await loadForModel((claimed.input as { imageKeys?: string[] }).imageKeys);
   const assets = await assetsForPrompt(project.id);
-  const ctx: Ctx = { job: claimed, project, ds, device, surface: surface || null, tokens, prelude: buildPrelude(tokens), signal: abort.signal, usage: { tokensIn: 0, tokensOut: 0, screens: 0, cacheRead: 0, cacheWrite: 0 }, runner, images, assets, produced: [], entryRepair: null, calls: 0 };
+  const ctx: Ctx = { job: claimed, project, ds, device, surface: surface || null, tokens, prelude: preludeCache(ds), signal: abort.signal, usage: { tokensIn: 0, tokensOut: 0, screens: 0, cacheRead: 0, cacheWrite: 0 }, runner, images, assets, produced: [], entryRepair: null, calls: 0 };
   await emitJobEvent(jobId, 'progress', { stage: 'running' });
   const timer = setTimeout(() => abort.abort(new Error('timeout')), timeoutMs);
   modelAborts.set(jobId, abort);
@@ -903,8 +909,13 @@ async function runClaimed(claimed: JobRow): Promise<void> {
 
 // 作业落在哪一端：null 是不落在某一端，false 是落的那一端已被删
 async function jobSurface(job: JobRow): Promise<SurfaceRow | null | false> {
-  const input = job.input as { surfaceId?: string; screenIds?: unknown; screenId?: string };
+  const input = job.input as { surfaceId?: string; screenIds?: unknown; screenId?: string; componentId?: string };
   let id = input.surfaceId;
+  // 改组件落在组件那一端（ADR-043）：设备、注册表都按这一端
+  if (job.kind === 'edit_component' && input.componentId) {
+    const [c] = await db.select({ surfaceId: schema.components.surfaceId }).from(schema.components).where(eq(schema.components.id, input.componentId));
+    id = c?.surfaceId;
+  }
   if (!id && ['edit_screens', 'regenerate_subtree'].includes(job.kind)) {
     const target = job.kind === 'regenerate_subtree' ? input.screenId : Array.isArray(input.screenIds) ? input.screenIds[0] as string : undefined;
     if (!target) return null;

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tokensFromSeed, TOKEN_COLOR_KEYS, fontFace, buildPrelude, globalCssOf, buildDraftDocument, withCurrentRuntime, withOverlayStyle, withPaletteDarkMode, isDarkPalette, rgbTriplet, colorVarsCss, RUNTIME_JS } from '@quilt/core';
+import { tokensFromSeed, TOKEN_COLOR_KEYS, fontFace, buildPrelude, withCurrentRuntime, withOverlayStyle, withPaletteDarkMode, isDarkPalette, rgbTriplet, colorVarsCss, RUNTIME_JS } from '@quilt/core';
 
 test('tokensFromSeed：26 个色键齐全、品牌色板逐键覆盖、暗色底座、圆角档位、字体来源', () => {
   const t = tokensFromSeed('#3B5BDB');
@@ -75,19 +75,4 @@ test('dark: 变体按配色判（v0.89）：Tailwind 用 class 策略，暗色�
   assert.ok(fixedDark.includes("darkMode:'class'") && fixedDark.includes('data-quilt-dark') && fixedDark.indexOf('data-quilt-dark') < fixedDark.indexOf('</head>'));
   const fresh = `<html><head>${pd}</head><body></body></html>`;
   assert.equal(withPaletteDarkMode(fresh), fresh, '新写法原样返回');
-});
-
-test('全局样式（v1.57）：DESIGN.md 的 css global 块进 tokens，prelude 排在 token 变量之后，导出件排在 Tailwind 之前', () => {
-  const md = '# 设计\n```css global\n.ofc{--viz-1:#4A7DFF}\n```\n正文\n```css\n.not{}\n```\n```css global\n.b{content:"</style>"}\n```\n';
-  const css = globalCssOf(md);
-  assert.equal(css, '.ofc{--viz-1:#4A7DFF}\n.b{content:"<\\/style>"}', '只取标 global 的块、按顺序拼接、改写 </style');
-  assert.equal(globalCssOf('# 没有块'), '');
-  const t = tokensFromSeed('#3B5BDB', { globalCss: css });
-  assert.equal(t.globalCss, css);
-  assert.ok(!('globalCss' in tokensFromSeed('#3B5BDB', { globalCss: '' })), '空块不写键');
-  const pre = buildPrelude(t);
-  assert.ok(pre.indexOf('<style data-quilt-global>.ofc{') > pre.indexOf('<style>:root{'), '全局样式在 token 变量之后');
-  assert.ok(!buildPrelude(tokensFromSeed('#3B5BDB')).includes('data-quilt-global'));
-  const doc = buildDraftDocument({ title: 't', tokens: t, body: '<div></div>', tailwindCss: '.tw{}', lucideJs: '', component: false });
-  assert.ok(doc.indexOf('<style data-quilt-global>') > -1 && doc.indexOf('<style data-quilt-global>') < doc.indexOf('<style data-quilt="tailwind">'), '导出件里全局样式在 Tailwind 之前');
 });

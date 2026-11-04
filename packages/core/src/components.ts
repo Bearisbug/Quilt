@@ -3,7 +3,7 @@ import { injectQids } from './inject.ts';
 import { MAX_COMPONENT_HTML_BYTES } from './component-meta.ts';
 import type { Locale } from './i18n.ts';
 
-// 共享组件（REQ-EDIT-006 / ADR-019）：项目级的一段 HTML，屏里只放一个占位根元素（data-component="Name"），
+// 共享组件（REQ-EDIT-006 / ADR-019）：一端里的一段 HTML（ADR-043），屏里只放一个占位根元素（data-component="Name"），
 // 每次写入屏时由这里确定性地展开成组件的正式 HTML——改组件一次，所有屏零 LLM 同步。
 // 展开发生在注入阶段（qid 之前 / 回刷时保 qid），lint、大纲、截图、导出、MCP 看到的都是展开后的 DOM。
 export type SharedComponent = { name: string; html: string; activeClass: string | null; inactiveClass: string | null };

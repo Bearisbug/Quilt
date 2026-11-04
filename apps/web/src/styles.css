@@ -543,7 +543,7 @@ textarea { scrollbar-width: thin; scrollbar-color: var(--semantic-color-border-s
 .fullview-shell[data-dock="right"] { --chrome-right: calc(var(--fv-right) + var(--dock-span, 0px) + 1rem); }
 .fullview-shell :is(.composer-dock[data-dock="left"], .composer-seg[data-side="left"]) { left: var(--fv-left); }
 /* 两栏：高度有界、各自滚动（RESP-017）；从顶部那一行下面起，浮在设备台上（v1.60，同草稿本的记录栏），抽屉形态同样 */
-.fv-col { position: absolute; top: var(--chrome-top); bottom: 0.75rem; z-index: 20; display: flex; flex-direction: column; overflow: hidden; border-radius: var(--semantic-radius-lg); }
+.fv-col { position: absolute; top: var(--chrome-top); bottom: 0.75rem; z-index: 22; display: flex; flex-direction: column; overflow: hidden; border-radius: var(--semantic-radius-lg); }
 .fv-col[data-side="left"] { left: 0.75rem; width: var(--fv-dir-w); }
 .fv-col[data-side="right"] { right: 0.75rem; width: var(--fv-states-w); }
 .fv-col > .fv-body { min-height: 0; flex: 1; }
@@ -551,8 +551,14 @@ textarea { scrollbar-width: thin; scrollbar-color: var(--semantic-color-border-s
 @media (max-width: 68.75rem) { .fv-col[data-side="right"] { bottom: var(--chrome-bottom); } }
 @media (max-width: 48rem) { .fv-col[data-side="left"] { bottom: var(--chrome-bottom); } }
 /* 设备台：顶部那一行以下的整块区域，四周留 12 px（同草稿本看板）；屏在里面居中，放到能放下的最大、最大 1:1，放不下用 zoom 等比缩小。
-   两栏与输入框都浮在设备上：开合两栏、输入框停在哪、收没收起都不改设备台，所以不读跟着它们变的 --fv-*、--chrome-left / right / bottom */
+   两栏与输入框都不占设备台：开合两栏、输入框停在哪、收没收起都不改设备台，所以不读跟着它们变的 --fv-*、--chrome-left / right / bottom */
 .fv-stage { position: absolute; left: 0.75rem; right: 0.75rem; top: var(--chrome-top); bottom: 0.75rem; display: flex; align-items: center; justify-content: center; }
+/* 屏与输入框叠在一起时屏在上面（v1.63）：屏（21）压住没在用的输入框（20）。输入框在用时提到 23：焦点在里面、开着它的菜单、拖动或改宽中
+   （这两种按下时不挪焦点，只能认 <html> 上的标记）；收起后的胶囊也在 23，免得整个藏到屏后面。两栏（22）仍压在屏上面（v1.60）。
+   窗口不到 48rem 时屏占满宽度，输入框会被整个盖住、一处都点不到，这时屏不往上提，输入框照旧在上面 */
+@media (width > 48rem) { .fv-stage .draft-frame { z-index: 21; } }
+.fullview-shell .composer-dock:is(:focus-within, :has([aria-expanded="true"]), [data-collapsed]),
+:root:is([data-composer-drag], [data-composer-resize]) .fullview-shell .composer-dock { z-index: 23; }
 
 /* 小地图（REQ-CORE-024 v0.61）：顶栏下方左侧，左缘与项目切换器 chip 对齐（12 px）；canvas 绘制（Minimap.tsx），颜色取本元素上的 tokens 变量，切外观时重读 */
 .minimap { position: absolute; left: 0.75rem; top: 4rem; z-index: 20; border-radius: var(--semantic-radius-lg); cursor: crosshair; touch-action: none; }

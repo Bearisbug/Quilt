@@ -623,9 +623,9 @@ function CanvasPage() {
     } });
   const inspectorKeys = useRef<InspectorKeys | null>(null);
   const targetOnlyComponent = (id: string) => { setSelectedIds([]); setTargetIds([]); setAnchor(null); setSelectedComponentIds([id]); setTargetComponentIds([id]); showComposer(); };
-  // 新建组件（REQ-EDIT-006）：先起名建一个占位组件，选成唯一目标，接着在输入框里描述它——第一句「改组件」就把它写出来
+  // 新建组件（REQ-EDIT-006）：先在当前这一端起名建一个占位组件，选成唯一目标，接着在输入框里描述它——第一句「改组件」就把它写出来
   const createComponent = async (name: string) => {
-    const { component } = await api.components.create(projectId, { name, html: NEW_COMPONENT_HTML });
+    const { component } = await api.components.create(projectId, { name, html: NEW_COMPONENT_HTML, surfaceId: surface?.id });
     setNewComponentOpen(false);
     await refresh();
     targetOnlyComponent(component.id);
@@ -633,7 +633,7 @@ function CanvasPage() {
   };
   // 检查器「改组件」：把组件设为唯一目标（屏目标让位——这一句说的是组件，不是屏）
   const onEditComponent = (name: string) => {
-    const c = components.find((x) => x.name === name);
+    const c = canvasComponents.find((x) => x.name === name);
     if (!c) { toast(t('component.gone'), 'error'); return; }
     targetOnlyComponent(c.id);
   };
@@ -778,9 +778,9 @@ function CanvasPage() {
   // 全屏视图顶部那一行的底边（工具条底边 + 12 px）→ 外壳的 --top-row，设备台与两栏从它下面起
   const [fvTopRow, setFvTopRow] = useState<number | null>(null);
   const screenCounts = useMemo(() => { const m: Record<string, number> = {}; for (const s of allScreens) if (s.surfaceId) m[s.surfaceId] = (m[s.surfaceId] ?? 0) + 1; return m; }, [allScreens]);
-  // 画布只画这一端：连线从这一端的屏出发；共享组件卡摆这一端的屏用到的与谁都没用的
+  // 画布只画这一端：连线从这一端的屏出发，组件卡只摆这一端的组件（ADR-043）
   const surfaceLinks = useMemo(() => { const ids = new Set(screens.map((s) => s.id)); return (detail?.links ?? NONE).filter((l) => ids.has(l.fromScreenId)); }, [detail?.links, screens]);
-  const canvasComponents = useMemo(() => { const ids = new Set(screens.map((s) => s.id)); return components.filter((c) => !c.usedBy.length || c.usedBy.some((id) => ids.has(id))); }, [components, screens]);
+  const canvasComponents = useMemo(() => components.filter((c) => c.surfaceId === surface?.id), [components, surface?.id]);
   const firstSurfaceId = detail?.surfaces[0]?.id;
   const surfacePeers = useMemo(() => peers.filter((x) => (x.state.surface ?? firstSurfaceId) === surface?.id), [peers, firstSurfaceId, surface?.id]);
   // 换端：选中、目标、聚焦、锚点、候选与全屏视图点中的块都属于上一端，一并清掉；screen 给了就在全屏视图里打开它

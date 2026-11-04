@@ -114,13 +114,14 @@ export async function archiveScreen(projectId: string, screenId: string, family:
   } catch (e) { warn(`归档屏 ${screenId}`, e); return null; }
 }
 
-/** 删端之前：端的行，连同这一端的屏与全部修订的行；对象是这些屏的前缀 */
+/** 删端之前：端的行，连同这一端的屏、全部修订与共享组件的行；对象是这些屏的前缀 */
 export async function archiveSurface(projectId: string, surface: typeof schema.surfaces.$inferSelect, screenIds: string[]): Promise<PendingArchive | null> {
   try {
     if (!(await recordingForProject(projectId))) return null;
     const screens = screenIds.length ? await db.select().from(schema.screens).where(inArray(schema.screens.id, screenIds)) : [];
     const revisions = screenIds.length ? await db.select().from(schema.screenRevisions).where(inArray(schema.screenRevisions.screenId, screenIds)) : [];
-    return { name: `surface-${surface.id}`, projectId, manifest: { kind: 'surface', projectId, surface, screens, revisions }, prefixes: screenIds.map((id) => `projects/${projectId}/screens/${id}/`) };
+    const components = await db.select().from(schema.components).where(eq(schema.components.surfaceId, surface.id));
+    return { name: `surface-${surface.id}`, projectId, manifest: { kind: 'surface', projectId, surface, screens, revisions, components }, prefixes: screenIds.map((id) => `projects/${projectId}/screens/${id}/`) };
   } catch (e) { warn(`归档端 ${surface.id}`, e); return null; }
 }
 

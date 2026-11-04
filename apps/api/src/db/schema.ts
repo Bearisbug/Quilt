@@ -190,11 +190,13 @@ export const jobEvents = pgTable('job_events', {
   createdAt: ts('created_at').notNull().default(now()),
 }, (t) => [uniqueIndex('job_events_job_seq_uq').on(t.jobId, t.seq)]);
 
-// 共享组件（v0.46 REQ-EDIT-006 / ENT-Component）：项目级一段 HTML，屏里放占位根元素、每次写入时展开。
+// 共享组件（v0.46 REQ-EDIT-006 / ENT-Component）：一端里的一段 HTML，这一端的屏里放占位根元素、每次写入时展开。
 // active_class / inactive_class：提取时分出的激活 / 未激活两套类（导航型），展开时按屏路由标激活项；都空 = 非导航型。
 export const components = pgTable('components', {
   id: uuid('id').primaryKey().defaultRandom(),
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  // 组件只属于一端（ADR-043）：只有这一端的屏展开它，名字在这一端里唯一，删端时一起删
+  surfaceId: uuid('surface_id').notNull().references(() => surfaces.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   html: text('html').notNull(),
   summary: text('summary').notNull().default(''),
@@ -205,7 +207,7 @@ export const components = pgTable('components', {
   version: integer('version').notNull().default(1),
   createdAt: ts('created_at').notNull().default(now()),
   updatedAt: ts('updated_at').notNull().default(now()),
-}, (t) => [uniqueIndex('components_project_name_uq').on(t.projectId, t.name)]);
+}, (t) => [uniqueIndex('components_surface_name_uq').on(t.surfaceId, t.name)]);
 
 // 哪些屏的当前修订放着哪个组件（按名字）：与 links 一起在 deriveLinks 时重算，详情里的 usedBy 从这里来
 export const componentUses = pgTable('component_uses', {

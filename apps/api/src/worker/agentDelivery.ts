@@ -7,7 +7,7 @@ import { findSession, injectMessage } from '../lib/claudeSessions.ts';
 import { findCodexThread, openCodexThread, queueCodexMessage } from '../lib/codexSessions.ts';
 import { registerAgentHooks } from '../services/jobs.ts';
 import { deriveLinks, priorInstructions } from '../services/screens.ts';
-import { componentInstructions } from '../services/components.ts';
+import { componentInstructions, componentUsers } from '../services/components.ts';
 import { recordModelCall } from '../services/record.ts';
 import type { JobRow } from '../services/projects.ts';
 import { priorInstructionsBlock, sketchRules, sketchFrameRule, withUiLanguage, jobLocale, failureText, type AgentTool, type JobKind, type DraftFrame, type DraftFrameChoice } from '@quilt/core';
@@ -75,19 +75,21 @@ async function componentPrompt(job: JobRow, project: typeof schema.projects.$inf
   const input = job.input as { prompt: string; componentId: string };
   const [comp] = await db.select().from(schema.components).where(and(eq(schema.components.id, input.componentId), eq(schema.components.projectId, project.id)));
   if (!comp) throw new Error('组件已被删除');
-  const uses = await db.select({ name: schema.screens.name, route: schema.screens.route }).from(schema.componentUses).innerJoin(schema.screens, eq(schema.screens.id, schema.componentUses.screenId))
-    .where(and(eq(schema.componentUses.projectId, project.id), eq(schema.componentUses.name, comp.name)));
+  // 组件只属于一端（ADR-043）：契约要按这一端读，sharedComponents 里才有它
+  const [surface] = await db.select().from(schema.surfaces).where(eq(schema.surfaces.id, comp.surfaceId));
+  const uses = await componentUsers(comp, comp.name);
   const placed = uses.length ? `placed on ${uses.length} screen${uses.length > 1 ? 's' : ''}: ${uses.map((u) => `${u.name} (${u.route})`).join(', ')}` : 'not placed on any screen yet';
   return [
     `[Quilt] The Quilt canvas delivered a job to this session (job ${job.id}).`,
-    `You are working on the Quilt project "${project.name}" (projectId ${project.id}, ${project.deviceType}) through the Quilt MCP server "quilt" at ${mcpUrl()}. ${MCP_SETUP[toolOf(job)](mcpUrl())}`,
+    `You are working on the Quilt project "${project.name}" (projectId ${project.id}, ${surface.deviceType}) through the Quilt MCP server "quilt" at ${mcpUrl()}. ${MCP_SETUP[toolOf(job)](mcpUrl())}`,
+    `Surface: "${surface.name}" (surfaceId ${surface.id}, ${surface.deviceType}) — this component belongs to it; only this surface's screens place it.`,
     project.brief ? `App brief: ${project.brief}` : '',
     `Instruction from the user:\n${input.prompt}`,
     priorInstructionsBlock(`COMPONENT "${comp.name}"`, await componentInstructions(project.id, comp.id)).trim(),
     `Target shared component: "${comp.name}" componentId=${comp.id} expectedVersion=${comp.version}, ${placed}.`,
     `Rules: this job changes ONE shared component, not screens. Write it back with quilt.update_component { componentId, html, expectedVersion, jobId="${job.id}" }: Quilt re-bakes every screen that places it, so do not edit those screens' copies with quilt.update_screen / quilt.patch_screen (an edited copy is replaced by the component on the next write). On 409 version-conflict read it again and redo the change on the current version.`,
     'Component HTML: exactly ONE root element (keep its tag unless the instruction requires otherwise); keep every data-slot="…" element; no <script>, no <style>, no data-component element inside. Links to other screens are <a href="/route"> with routes from the app map, and exactly one carries aria-current="page" with the active styling (Quilt decides per screen which one is active); switches within a screen (tabs, segmented controls) work CSS-only.',
-    'Steps: quilt.get_design_contract → take this component\'s current html and version from sharedComponents[] (tokens and recipes are the shared vocabulary) → make the change → quilt.update_component. Do not modify any files on disk; all output goes through the MCP tools.',
+    `Steps: quilt.get_design_contract { projectId, surfaceId: "${surface.id}" } → take this component's current html and version from sharedComponents[] (tokens and recipes are the shared vocabulary) → make the change → quilt.update_component. Do not modify any files on disk; all output goes through the MCP tools.`,
     `When you are done, call quilt.finish_job with jobId="${job.id}" and a one-line summary (status "failed" with the reason if you could not do it). Quilt keeps the job open until this call.`,
   ].filter(Boolean).join('\n\n');
 }

@@ -1,4 +1,5 @@
 export * from './tokens.ts';
+export * from './globals.ts';
 export * from './fonts.ts';
 export * from './device.ts';
 export * from './prelude.ts';

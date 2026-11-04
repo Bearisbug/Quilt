@@ -15,6 +15,8 @@ const { RUN, step, summary } = suite('PROTO', {
 seed('seed');
 const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+// 手机端的导出件在宽窗口里套手机外框（v1.65，TC-PROTO-018）；测整页的 hash 路由时按手机宽打开
+const PHONE = { width: 390, height: 844 };
 page = await ctx.newPage();
 await openApp(page);
 
@@ -134,7 +136,7 @@ await step('TC-PROTO-005', async () => {
   const html = await readFile(file, 'utf8');
   expect(html.includes('data-quilt="tailwind"') && !html.includes('cdn.tailwindcss.com'), '导出未内联 Tailwind CSS');
   expect((html.match(/<template data-route=/g) ?? []).length === 6, '导出屏数不是 6');
-  const offline = await browser.newContext();
+  const offline = await browser.newContext({ viewport: PHONE });
   await offline.setOffline(true);
   const p2 = await offline.newPage();
   await p2.goto(`file://${file}`);
@@ -436,6 +438,7 @@ await step('TC-PROTO-012', async () => {
   const file = path.join(EVIDENCE, `run-${RUN}-tc-proto-012-export.html`);
   await writeFile(file, html);
   const ex = await ctx.newPage();
+  await ex.setViewportSize(PHONE);
   await ex.goto(`file://${file}`);
   const state = () => ex.evaluate(() => ({ layers: document.querySelectorAll('[data-quilt-overlay-layer]').length, root: document.querySelector('#quilt-root h1')?.textContent ?? '' }));
   const seq: string[] = [];
@@ -444,6 +447,7 @@ await step('TC-PROTO-012', async () => {
   expect(seq.join(' | ') === '0:Screen 1 | 1:Screen 1 | 0:Screen 3 | 1:Screen 1 | 0:Screen 1', `导出叠层栈不对：${seq.join(' | ')}`);
   // 6c 直接打开叠层的 hash（分享链接）：起始屏垫在底下、压一层；history.back() 回到起始屏而不是离开文件（v0.66）
   const deep = await ctx.newPage();
+  await deep.setViewportSize(PHONE);
   await deep.goto(`file://${file}#/s2`);
   await deep.waitForTimeout(400);
   const d1 = await deep.evaluate(() => ({ layers: document.querySelectorAll('[data-quilt-overlay-layer]').length, root: document.querySelector('#quilt-root h1')?.textContent ?? '' }));
@@ -550,7 +554,7 @@ await step('TC-PROTO-017', async () => {
   expect(html.includes('fonts.googleapis.com/css2'), '导出件应引 Google Fonts 样式表');
   const file = path.join(EVIDENCE, `run-${RUN}-tc-proto-017.html`);
   await writeFile(file, html);
-  const c = await browser.newContext();
+  const c = await browser.newContext({ viewport: PHONE });
   let hang = true;
   await c.route(/fonts\.googleapis\.com/, (r) => { if (!hang) void r.fulfill({ contentType: 'text/css', body: ':root{--quilt-font-probe:1}' }); });
   try {
@@ -565,6 +569,67 @@ await step('TC-PROTO-017', async () => {
     await eventually(async () => expect((await p2.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--quilt-font-probe').trim())) === '1', '字体样式表到了应生效'));
     return `样式表挂着 3 s：显示 Screen 1（readyState ${s.readyState}）；样式表到了即生效`;
   } finally { await c.close(); await rm(file, { force: true }); }
+});
+
+// TC-PROTO-018 电脑上打开手机端的导出原型（v1.65）：宽窗口里把同一个文件放进 390×844 的 iframe 摆在正中，iframe 里是真实的手机视口；
+// 换屏写 iframe 的 hash，浏览器后退回上一屏；窗口矮了等比缩小；手机宽整页显示；桌面端的导出不套
+await step('TC-PROTO-018', async () => {
+  const html = await embedExport();
+  const file = path.join(EVIDENCE, `run-${RUN}-tc-proto-018.html`);
+  await writeFile(file, html);
+  const desk = seedJson<{ projectId: string }>('seed:project', '--name', 'DeskExport', '--device', 'desktop', '--screens', '2', '--no-shot');
+  const { body: dj } = await apiJson<{ job: { id: string } }>(`/v1/projects/${desk.projectId}/jobs`, { method: 'POST', headers: { 'Idempotency-Key': `e2e-desk-${Date.now()}` }, body: JSON.stringify({ kind: 'export_prototype', input: {} }) });
+  await waitJob(dj.job.id, 90);
+  const deskFile = path.join(EVIDENCE, `run-${RUN}-tc-proto-018-desktop.html`);
+  await writeFile(deskFile, await (await fetch(`${API}/v1/jobs/${dj.job.id}/export`)).text());
+  const c = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const errors: string[] = [];
+  const open = async (url: string) => {
+    const p = await c.newPage();
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(url);
+    return p;
+  };
+  const inner = (p: import('playwright').Page) => p.frames().find((x) => x !== p.mainFrame());
+  const frameBox = (p: import('playwright').Page) => p.evaluate(() => { const r = document.querySelector('iframe')!.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), cx: Math.round(r.left + r.width / 2), cy: Math.round(r.top + r.height / 2) }; });
+  try {
+    // 1 1440×1000 打开：外层只有一个 iframe，390×844 摆在正中，外层没有原型；iframe 里的视口 390 宽，显示 Screen 1
+    const p = await open(`file://${file}`);
+    await eventually(async () => expect(!!inner(p), '① 应有 iframe'));
+    const f = inner(p)!;
+    await f.locator('#quilt-root h1', { hasText: 'Screen 1' }).waitFor({ timeout: 10000 });
+    const outer = await p.evaluate(() => ({ frames: document.querySelectorAll('iframe').length, root: !!document.getElementById('quilt-root'), src: document.querySelector('iframe')!.src }));
+    const b1 = await frameBox(p);
+    const vw = await f.evaluate(() => innerWidth);
+    expect(outer.frames === 1 && !outer.root && outer.src.includes('?quilt-frame=1') && b1.w === 390 && b1.h === 844 && b1.cx === 720 && b1.cy === 500 && vw === 390, `① 外框 ${JSON.stringify({ ...outer, ...b1, vw })}`);
+    await p.screenshot({ path: path.join(EVIDENCE, `run-${RUN}-tc-proto-018-wide.png`) });
+    // 2 点「Go to /s2」：iframe 的 hash 是 #/s2；浏览器后退回 Screen 1
+    await f.locator('#quilt-root a', { hasText: 'Go to /s2' }).click();
+    await f.locator('#quilt-root h1', { hasText: 'Screen 2' }).waitFor({ timeout: 5000 });
+    const hash = await f.evaluate(() => location.hash);
+    await p.evaluate(() => history.back());
+    await f.locator('#quilt-root h1', { hasText: 'Screen 1' }).waitFor({ timeout: 5000 });
+    expect(hash === '#/s2', `② 换屏后 iframe 的 hash：${hash}`);
+    // 3 窗口拉矮到 700：iframe 等比缩到 636 高、仍在正中
+    await p.setViewportSize({ width: 1440, height: 700 });
+    await eventually(async () => { const b = await frameBox(p); expect(b.h === 636 && b.w === Math.round(390 * 636 / 844) && b.cx === 720 && b.cy === 350, `③ 缩小后 ${JSON.stringify(b)}`); });
+    // 4 直接打开 #/s2：iframe 里是 Screen 2
+    const deep = await open(`file://${file}#/s2`);
+    await eventually(async () => expect(!!inner(deep), '④ 应有 iframe'));
+    await inner(deep)!.locator('#quilt-root h1', { hasText: 'Screen 2' }).waitFor({ timeout: 10000 });
+    // 5 390×844 打开：整页显示，没有 iframe
+    const phone = await c.newPage();
+    await phone.setViewportSize(PHONE);
+    await phone.goto(`file://${file}`);
+    await phone.locator('#quilt-root h1', { hasText: 'Screen 1' }).waitFor({ timeout: 10000 });
+    expect((await phone.locator('iframe').count()) === 0, '⑤ 手机宽不该套外框');
+    // 6 桌面端的导出在 1440×1000 里整页显示
+    const d = await open(`file://${deskFile}`);
+    await d.locator('#quilt-root h1', { hasText: 'Screen 1' }).waitFor({ timeout: 10000 });
+    expect((await d.locator('iframe').count()) === 0, '⑥ 桌面端的导出不该套外框');
+    expect(errors.length === 0, `页面错误：${errors.join(' | ')}`);
+    return `1440×1000 外框 ${b1.w}×${b1.h} 中心 (${b1.cx}, ${b1.cy})、里面视口 ${vw} 宽；换屏 hash ${hash}、后退回 Screen 1；700 高时缩到 636 高；直开 #/s2 是 Screen 2；手机宽与桌面端不套`;
+  } finally { await c.close(); await rm(file, { force: true }); await rm(deskFile, { force: true }); }
 });
 
 await browser.close();

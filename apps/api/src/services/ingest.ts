@@ -2,8 +2,9 @@ import { eq, and, or, isNull } from 'drizzle-orm';
 import { db, schema } from '../db/client.ts';
 import { problems, isUniqueViolation } from '../lib/errors.ts';
 import { storage } from '../lib/storage.ts';
-import { assembleDocument, buildPrelude, extractBody, injectQids, reconcileQids, overwrittenInstances, lintScreenBody, expandComponents, OVERLAY_SCREEN_NOTE, PICSUM_PHOTO_NOTE, craftRules, statesSection, COLOR_CLASS_NAMES, DEVICE_SIZE, L, type DeviceType, type Tokens, type LintReport, type Presentation, type SurfaceStates } from '@quilt/core';
+import { assembleDocument, extractBody, injectQids, reconcileQids, overwrittenInstances, lintScreenBody, expandComponents, OVERLAY_SCREEN_NOTE, PICSUM_PHOTO_NOTE, craftRules, statesSection, COLOR_CLASS_NAMES, DEVICE_SIZE, L, type DeviceType, type Tokens, type LintReport, type Presentation, type SurfaceStates } from '@quilt/core';
 import { surfaceFor } from './surfaces.ts';
+import { preludeFor } from './prelude.ts';
 import { assetsForPrompt } from './assets.ts';
 import { ownedProject } from './projects.ts';
 import { createRevision, deriveLinks, hasActiveJob, setFamilyPresentation } from './screens.ts';
@@ -49,7 +50,7 @@ export async function ingestScreen(ownerId: string, projectId: string, input: { 
   if (!route) throw problems.validation([{ path: 'route', message: 'route is required' }]);
   // 共享组件（REQ-EDIT-006）：agent 写进来的占位（或它手抄的副本）在这里展开成正式 HTML。
   // qid 对齐而不是全部重编（v0.65）：没动的元素保留原号，连续局部修改的锚点还对得上
-  const shared = await sharedComponentsOf(project.id);
+  const shared = await sharedComponentsOf(surface?.id ?? null);
   const incoming = raw.includes('<body') ? extractBody(raw) : raw;
   const componentsOverwritten = overwrittenInstances(incoming, shared, route);
   const body = reconcileQids(expandComponents(incoming, shared, route).html);
@@ -59,7 +60,7 @@ export async function ingestScreen(ownerId: string, projectId: string, input: { 
   const [ds] = await db.select().from(schema.designSystems).where(eq(schema.designSystems.projectId, project.id));
   // 改的是有参照项目的草稿（REQ-CORE-042 / ADR-033）：按参照项目的 prelude 拼装，与模型通道改稿落库一致；参照项目已被删就用草稿本自己的
   const ref = sketch && input.screenId ? await draftReference(screens.find((x) => x.id === input.screenId)?.refProjectId ?? null) : null;
-  const html = assembleDocument(body, ref?.prelude ?? buildPrelude(ds.tokens as Tokens), `${project.name} · ${input.name}`);
+  const html = assembleDocument(body, ref?.prelude ?? await preludeFor(ds, surface?.id), `${project.name} · ${input.name}`);
   const size = DEVICE_SIZE[(surface?.deviceType ?? project.deviceType) as DeviceType];
   let reshoot: string[] = [];
   const result = await db.transaction(async (tx) => {
@@ -128,14 +129,14 @@ export async function designContract(ownerId: string, projectId: string, surface
   // 素材清单随契约走（REQ-CORE-019）：本机会话这条链只读契约，不读 prompt 里的 PROJECT ASSETS 段，
   // 契约不给素材就只能拿 picsum 占位块糊品牌位
   const assets = await assetsForPrompt(project.id);
-  // 共享组件（REQ-EDIT-006）：agent 按 placement 放占位、不手写副本；改外观走 quilt.update_component
-  const sharedComponents = await contractComponents(project.id);
+  // 共享组件（REQ-EDIT-006）：agent 按 placement 放占位、不手写副本；改外观走 quilt.update_component。只给这一端的（ADR-043）
+  const sharedComponents = await contractComponents(project.id, surface?.id ?? null);
   return {
     projectId: project.id, name: project.name, brief: project.brief, deviceType: device, viewport: DEVICE_SIZE[device],
     ...(surface ? { surfaceId: surface.id, surface: surface.name, states } : {}),
-    tokens: { ...(ds.tokens as Tokens), globalCss: undefined }, colorClasses: COLOR_CLASS_NAMES, components: ds.components, sharedComponents, designMd: ds.designMd, version: ds.version, assets,
+    tokens: ds.tokens, colorClasses: COLOR_CLASS_NAMES, components: ds.components, sharedComponents, designMd: ds.designMd, version: ds.version, assets,
     rules: [
-      ...(sharedComponents.length ? [`Shared components (sharedComponents[]) are project-level fragments every screen places by reference: emit exactly the "placement" tag (empty except data-slot content) wherever that component belongs — Quilt fills in the HTML and overwrites any hand-written copy on the next write. To change how one looks everywhere, call quilt.update_component; to make a new one, quilt.create_component.`] : []),
+      ...(sharedComponents.length ? [`Shared components (sharedComponents[]) are this surface's fragments every screen of the surface places by reference (other surfaces have their own): emit exactly the "placement" tag (empty except data-slot content) wherever that component belongs — Quilt fills in the HTML and overwrites any hand-written copy on the next write. To change how one looks everywhere, call quilt.update_component; to make a new one, quilt.create_component.`] : []),
       'REQUIRED: output ONLY the screen root element HTML — <div class="min-h-dvh flex flex-col bg-background text-on-background">…</div>, a single root, no <html>/<head>/<body> wrapper. Everything below is the default vocabulary, not a gate: deviations are recorded per screen, never rejected.',
       `Colors: prefer the token classes (bg-/text-/border-/ring- + one of: ${COLOR_CLASS_NAMES.join(', ')}) — they are what makes one theme change sweep every screen. Hex, rgb(), inline style, arbitrary values and your own <style> are allowed where the tokens cannot express the design; the price is that those values will NOT follow a later theme change.`,
       `Radius: rounded-sm/md/lg/full; icons via <i data-lucide="…">; images: ${assets.length ? 'wherever a logo or brand mark belongs use the exact url of the matching entry in assets[] (these are the project\'s real files), other photos via https://picsum.photos/seed/…' : 'via https://picsum.photos/seed/…'} in a fixed frame (w-*/h-*, aspect-square or aspect-video) — ${PICSUM_PHOTO_NOTE} Avatars are initials unless assets[] has the photo; logos come only from assets[], else the app name alone as a text wordmark (no letter tile); navigation via <a href="/route"> with routes from the app map, href="#" for destinations that have no screen yet.`,

@@ -169,6 +169,20 @@
       "when": 1793048193988,
       "tag": "0023_surfaces",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1793649639838,
+      "tag": "0024_drop_global_css",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1793670059582,
+      "tag": "0025_components_per_surface",
+      "breakpoints": true
     }
   ]
 }

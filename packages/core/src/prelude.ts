@@ -1,4 +1,5 @@
 import { kebab, colorVarsCss, isDarkPalette, type Tokens } from './tokens.ts';
+import { NO_GLOBALS, type GlobalCode } from './globals.ts';
 import { fontFace } from './fonts.ts';
 import { RUNTIME_JS } from './runtime.ts';
 import { DRAFT_PAD } from './device.ts';
@@ -20,7 +21,8 @@ export function withLocalVendor(html: string): string {
 }
 
 // 每版 HTML 的 <head> 由服务端拼装（ADR-005）：token CSS 变量 + Tailwind 映射 + 内联运行时。模型不生成这部分。
-export function buildPrelude(tokens: Tokens): string {
+// globals 是这一屏所在端适用的全局块（v1.62，见 globals.ts），没有端的文档只带不分端的
+export function buildPrelude(tokens: Tokens, globals: GlobalCode = NO_GLOBALS): string {
   const colorVars = colorVarsCss(tokens.colors);
   const radiusVars = Object.entries(tokens.radius).map(([k, v]) => `--radius-${k}:${v}`).join(';');
   const twColors = Object.keys(tokens.colors).map((k) => `'${kebab(k)}':'rgb(var(--color-${kebab(k)}-rgb) / <alpha-value>)'`).join(',');
@@ -35,9 +37,11 @@ export function buildPrelude(tokens: Tokens): string {
     ...(isDarkPalette(tokens.colors) ? [DARK_CLASS_SCRIPT] : []),
     `<style>:root{${colorVars};${radiusVars}}html,body{margin:0;min-height:100%;background:var(--color-background);color:var(--color-on-background);font-family:${font.stack};-webkit-font-smoothing:antialiased}::view-transition-old(root),::view-transition-new(root){animation-duration:220ms}</style>`,
     // 全局样式排在 token 变量之后；Tailwind Play 的样式在运行时追加到 <head> 末尾，同权重时工具类盖过它
-    ...(tokens.globalCss ? [`<style data-quilt-global>${tokens.globalCss}</style>`] : []),
+    ...(globals.css ? [`<style data-quilt-global>${globals.css}</style>`] : []),
     `<script src="${VENDOR[1].url}"></script>`,
     `<script data-quilt-runtime>${RUNTIME_JS}</script>`,
+    // 全局脚本在运行时之后、<body> 解析之前执行：碰元素要等 DOMContentLoaded 或用事件委托
+    ...(globals.js ? [`<script data-quilt-global>${globals.js}</script>`] : []),
   ].join('\n');
 }
 

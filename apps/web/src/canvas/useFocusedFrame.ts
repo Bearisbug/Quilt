@@ -244,10 +244,12 @@ export function useFocusedFrame(p: CanvasProps, propsRef: { current: CanvasProps
     const left = prevWorking.current.filter((q) => !workingQids.includes(q));
     prevWorking.current = workingQids;
     // 作业一收口就打「已更新」（作业先出屏后收口时 DOM 早换过了，此刻不打就没机会）；同时留一份给紧随其后的热更新换完 DOM 再补
-    if (left.length) pendingDone.current = [...new Set([...pendingDone.current, ...left])];
+    // 到点只撤自己留的这几个：整个清空会连带撤掉直改保存时 markDone 刚留的，热更新换完 DOM 就补不上「已更新」
+    if (left.length) {
+      pendingDone.current = [...new Set([...pendingDone.current, ...left])];
+      setTimeout(() => { pendingDone.current = pendingDone.current.filter((q) => !left.includes(q)); }, 1500);
+    }
     postToPreview({ type: 'quilt:mark', working: workingQids, done: left });
-    const t = setTimeout(() => { pendingDone.current = []; }, 1500);
-    return () => clearTimeout(t);
   }, [workingKey, iframeReady, postToPreview]); // eslint-disable-line react-hooks/exhaustive-deps
   // 直改保存后：父页知道改的是哪个 qid，当场打一次「已更新」，再留一份给热更新换完 DOM 后补打（没等到热更新就算了）。
   // 当场打这一次不能省：落修订的推送可能比保存的响应先到，那样 DOM 在登记之前就换完了，之后不会再有热更新来补。直改不改 qid，新旧 DOM 上都打得中

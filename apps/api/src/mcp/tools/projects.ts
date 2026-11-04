@@ -118,7 +118,7 @@ export function registerProjectTools(c: ToolCtx) {
         deviations: s.deviations, ...(s.pendingCandidates ? { pendingCandidates: s.pendingCandidates } : {}), ...(dangling.get(s.id) ? { danglingLinks: dangling.get(s.id) } : {}),
         x: s.x, y: s.y,
       })),
-      components: d.components.map((c) => ({ id: c.id, name: c.name, version: c.version, nav: c.nav, usedBy: c.usedBy, x: c.x, y: c.y })),
+      components: d.components.map((c) => ({ id: c.id, name: c.name, surfaceId: c.surfaceId, version: c.version, nav: c.nav, usedBy: c.usedBy, x: c.x, y: c.y })),
       activeJobs: d.activeJobs.map((j) => ({ id: j.id, kind: j.kind, status: j.status, runner: j.runner })),
     };
   }));

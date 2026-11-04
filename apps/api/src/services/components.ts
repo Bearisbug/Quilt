@@ -8,15 +8,17 @@ import { signPreview, stableExpiry } from '../lib/signing.ts';
 import { emitProjectEvent, notifyCanvas } from '../lib/events.ts';
 import { requestLocale } from '../lib/locale.ts';
 import {
-  assembleDocument, buildPrelude, extractBody, lintScreenBody, expandComponents, extractComponent, findComponentMatch, replaceWithPlaceholder,
+  assembleDocument, extractBody, lintScreenBody, expandComponents, extractComponent, findComponentMatch, replaceWithPlaceholder,
   componentSummary, componentSlots, componentPlacement, componentOf, validateComponentHtml, classifyComponentHtml, applyElementOps, injectQids, componentInstructionHistory, MAX_COMPONENTS_PER_PROJECT, L,
-  type ComponentDto, type SharedComponent, type SharedComponentCard, type Tokens, type ElementOp,
+  type ComponentDto, type SharedComponent, type SharedComponentCard, type ElementOp,
 } from '@quilt/core';
 import { ownedProject, type ProjectRow, type ScreenRow } from './projects.ts';
 import { createRevision, deriveLinks, hasActiveJob } from './screens.ts';
 import { enqueueScreenshot } from './jobs.ts';
+import { preludeCache } from './prelude.ts';
+import { surfaceFor } from './surfaces.ts';
 
-// 共享组件（REQ-EDIT-006 / ADR-019）：项目级一段 HTML，屏里放占位、每次写入时展开；改组件 → 用它的屏确定性回刷。
+// 共享组件（REQ-EDIT-006 / ADR-019）：一端里的一段 HTML（ADR-043），这一端的屏里放占位、每次写入时展开；改组件 → 这一端用它的屏确定性回刷。
 type Row = typeof schema.components.$inferSelect;
 export type Skipped = { screenId: string; name: string; reason: string };
 export type Applied = { screenId: string; revisionId: string; html: string };
@@ -32,19 +34,34 @@ export const componentSlot = (n: number) => ({ x: COLUMN_X, y: COLUMN_Y0 + n * C
 const FULL_HTML_BUDGET = 24 * 1024;
 
 export const toShared = (r: Row): SharedComponent => ({ name: r.name, html: r.html, activeClass: r.activeClass, inactiveClass: r.inactiveClass });
-export async function componentRows(projectId: string): Promise<Row[]> {
+/** 一端的组件（ADR-043）；没有端（草稿本）就没有组件 */
+export async function componentRows(surfaceId: string | null): Promise<Row[]> {
+  if (!surfaceId) return [];
+  return db.select().from(schema.components).where(eq(schema.components.surfaceId, surfaceId)).orderBy(schema.components.createdAt);
+}
+/** 全项目各端的组件：项目详情与聊天用 */
+export async function projectComponentRows(projectId: string): Promise<Row[]> {
   return db.select().from(schema.components).where(eq(schema.components.projectId, projectId)).orderBy(schema.components.createdAt);
 }
-export async function sharedComponentsOf(projectId: string): Promise<SharedComponent[]> {
-  return (await componentRows(projectId)).map(toShared);
+export async function sharedComponentsOf(surfaceId: string | null): Promise<SharedComponent[]> {
+  return (await componentRows(surfaceId)).map(toShared);
 }
 
 const tagOf = (html: string) => { const v = validateComponentHtml(html); return v.ok ? v.tag : 'div'; };
+// 哪些屏放着哪个组件：组件只算它那一端的屏，两端的同名组件各算各的，键是「端 + 名字」
+const useKey = (surfaceId: string | null, name: string) => `${surfaceId}\n${name}`;
 async function usesOf(projectId: string): Promise<Map<string, string[]>> {
-  const rows = await db.select({ name: schema.componentUses.name, screenId: schema.componentUses.screenId }).from(schema.componentUses).where(eq(schema.componentUses.projectId, projectId));
+  const rows = await db.select({ name: schema.componentUses.name, screenId: schema.componentUses.screenId, surfaceId: schema.screens.surfaceId }).from(schema.componentUses)
+    .innerJoin(schema.screens, eq(schema.screens.id, schema.componentUses.screenId)).where(eq(schema.componentUses.projectId, projectId));
   const m = new Map<string, string[]>();
-  for (const r of rows) m.set(r.name, [...(m.get(r.name) ?? []), r.screenId]);
+  for (const r of rows) { const k = useKey(r.surfaceId, r.name); m.set(k, [...(m.get(k) ?? []), r.screenId]); }
   return m;
+}
+/** 组件那一端里放着 name 这个组件的屏（改名回刷时 name 是旧名） */
+export async function componentUsers(comp: Pick<Row, 'projectId' | 'surfaceId'>, name: string): Promise<{ id: string; name: string; route: string }[]> {
+  return db.select({ id: schema.screens.id, name: schema.screens.name, route: schema.screens.route }).from(schema.componentUses)
+    .innerJoin(schema.screens, eq(schema.screens.id, schema.componentUses.screenId))
+    .where(and(eq(schema.componentUses.projectId, comp.projectId), eq(schema.componentUses.name, name), eq(schema.screens.surfaceId, comp.surfaceId)));
 }
 
 export async function componentDtos(project: ProjectRow, rows: Row[]): Promise<ComponentDto[]> {
@@ -52,24 +69,23 @@ export async function componentDtos(project: ProjectRow, rows: Row[]): Promise<C
   const uses = await usesOf(project.id);
   const token = signPreview(project.id, stableExpiry(config.previewTokenMinutes));
   return rows.map((r) => ({
-    id: r.id, projectId: r.projectId, name: r.name, summary: r.summary, html: r.html, slots: componentSlots(r.html),
+    id: r.id, projectId: r.projectId, surfaceId: r.surfaceId, name: r.name, summary: r.summary, html: r.html, slots: componentSlots(r.html),
     nav: r.activeClass !== null || r.inactiveClass !== null,
     x: r.x, y: r.y, version: r.version,
     previewUrl: `${config.previewOrigin}/c/${project.id}/${r.id}?v=${r.version}&t=${token}`,
-    usedBy: uses.get(r.name) ?? [],
+    usedBy: uses.get(useKey(r.surfaceId, r.name)) ?? [],
     createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString(),
   }));
 }
 
-// 提示词里的卡（ADR-012 分级）：每个组件永远一张卡；完整 HTML 只给「框选的」与「目标屏本来就用的」，总量封顶后先丢最大的
-export async function componentCards(projectId: string, full: { ids?: string[]; screenIds?: string[] } = {}): Promise<SharedComponentCard[]> {
-  const rows = await componentRows(projectId);
+// 提示词里的卡（ADR-012 分级）：rows 里每个组件永远一张卡（生成与改屏给这一端的，聊天给全项目的）；
+// 完整 HTML 只给「框选的」与「目标屏本来就用的」，总量封顶后先丢最大的
+export async function componentCards(rows: Row[], full: { ids?: string[]; screenIds?: string[] } = {}): Promise<SharedComponentCard[]> {
   if (!rows.length) return [];
   const want = new Set<string>();
   for (const r of rows) if (full.ids?.includes(r.id)) want.add(r.name);
   if (full.screenIds?.length) {
-    const uses = await db.select({ name: schema.componentUses.name }).from(schema.componentUses)
-      .where(and(eq(schema.componentUses.projectId, projectId), inArray(schema.componentUses.screenId, full.screenIds)));
+    const uses = await db.select({ name: schema.componentUses.name }).from(schema.componentUses).where(inArray(schema.componentUses.screenId, full.screenIds));
     for (const u of uses) want.add(u.name);
   }
   const cards: SharedComponentCard[] = rows.map((r) => ({ name: r.name, summary: r.summary, tag: tagOf(r.html), slots: componentSlots(r.html), ...(want.has(r.name) ? { html: r.html } : {}) }));
@@ -82,11 +98,12 @@ export async function componentCards(projectId: string, full: { ids?: string[]; 
   return cards;
 }
 
-// 设计契约里的投影（quilt.get_design_contract）：本机 agent 读它就知道该用占位而不是手写副本
-export async function contractComponents(projectId: string) {
-  const rows = await componentRows(projectId);
+// 设计契约里的投影（quilt.get_design_contract）：本机 agent 读它就知道该用占位而不是手写副本；只给契约那一端的组件
+export async function contractComponents(projectId: string, surfaceId: string | null) {
+  const rows = await componentRows(surfaceId);
+  if (!rows.length) return [];
   const uses = await usesOf(projectId);
-  return rows.map((r) => { const tag = tagOf(r.html); const slots = componentSlots(r.html); return { id: r.id, name: r.name, summary: r.summary, tag, slots, placement: componentPlacement(r.name, tag, slots), html: r.html, version: r.version, usedBy: uses.get(r.name) ?? [] }; });
+  return rows.map((r) => { const tag = tagOf(r.html); const slots = componentSlots(r.html); return { id: r.id, name: r.name, summary: r.summary, tag, slots, placement: componentPlacement(r.name, tag, slots), html: r.html, version: r.version, usedBy: uses.get(useKey(r.surfaceId, r.name)) ?? [] }; });
 }
 
 export async function ownedComponent(ownerId: string, componentId: string): Promise<{ component: Row; project: ProjectRow }> {
@@ -104,27 +121,28 @@ export async function componentInstructions(projectId: string, componentId: stri
   return componentInstructionHistory(componentId, jobs.filter((j) => j.runner !== 'agent' || (j.output as { component?: string } | null)?.component));
 }
 
-// 直改的锁（API-EDIT-001）：元素在某个还存在的组件实例里就拒，唯一放行的是「脱离共享」
-export async function assertNotLocked(projectId: string, body: string, qid: string, ops?: ElementOp[]): Promise<void> {
+// 直改的锁（API-EDIT-001）：元素在屏那一端某个还存在的组件实例里就拒，唯一放行的是「脱离共享」
+export async function assertNotLocked(surfaceId: string | null, body: string, qid: string, ops?: ElementOp[]): Promise<void> {
   const inside = componentOf(body, qid);
-  if (!inside) return;
-  const [row] = await db.select({ id: schema.components.id }).from(schema.components).where(and(eq(schema.components.projectId, projectId), eq(schema.components.name, inside.name))).limit(1);
+  if (!inside || !surfaceId) return;
+  const [row] = await db.select({ id: schema.components.id }).from(schema.components).where(and(eq(schema.components.surfaceId, surfaceId), eq(schema.components.name, inside.name))).limit(1);
   if (!row) return;
   if (ops && ops.length === 1 && ops[0].type === 'detach') return;
   throw problems.componentLocked(inside.name);
 }
 
-async function screenBodies(projectId: string): Promise<{ screen: ScreenRow; body: string; prelude: string; project: ProjectRow }[]> {
+// 一端里各屏的当前正文（组件只在自己那一端提取、回刷）
+async function screenBodies(projectId: string, surfaceId: string): Promise<{ screen: ScreenRow; body: string; prelude: string; project: ProjectRow }[]> {
   const [project] = await db.select().from(schema.projects).where(eq(schema.projects.id, projectId));
   const [ds] = await db.select().from(schema.designSystems).where(eq(schema.designSystems.projectId, projectId));
-  const prelude = buildPrelude(ds.tokens as Tokens);
-  const screens = await db.select().from(schema.screens).where(eq(schema.screens.projectId, projectId)).orderBy(schema.screens.createdAt);
+  const preludeOf = preludeCache(ds);
+  const screens = await db.select().from(schema.screens).where(eq(schema.screens.surfaceId, surfaceId)).orderBy(schema.screens.createdAt);
   const out = [];
   for (const screen of screens) {
     if (!screen.currentRevisionId) continue;
     const [rev] = await db.select({ htmlKey: schema.screenRevisions.htmlKey }).from(schema.screenRevisions).where(eq(schema.screenRevisions.id, screen.currentRevisionId));
     if (!rev) continue;
-    out.push({ screen, body: extractBody((await storage.get(rev.htmlKey)).toString('utf8')), prelude, project });
+    out.push({ screen, body: extractBody((await storage.get(rev.htmlKey)).toString('utf8')), prelude: await preludeOf(screen.surfaceId), project });
   }
   return out;
 }
@@ -141,16 +159,15 @@ async function writeScreen(item: { screen: ScreenRow; prelude: string; project: 
 }
 
 /**
- * 回刷：所有当前修订里放着这个组件的屏，按最新组件重新展开、各落一版 component 修订。
+ * 回刷：组件那一端里当前修订放着它的屏，按最新组件重新展开、各落一版 component 修订。
  * 跳过有在跑作业的屏（那屏的作业落地时写入路径照样展开，用的就是最新组件）。截图由调用方决定（REST 入队，worker 同步拍）。
  */
-export async function reflowComponent(projectId: string, comp: Row, opts: { jobId?: string | null; rename?: { from: string; to: string }; oldName?: string } = {}): Promise<{ applied: Applied[]; skipped: Skipped[] }> {
-  const shared = await sharedComponentsOf(projectId);
-  const lookFor = opts.oldName ?? comp.name;
-  const uses = await db.select({ screenId: schema.componentUses.screenId }).from(schema.componentUses).where(and(eq(schema.componentUses.projectId, projectId), eq(schema.componentUses.name, lookFor)));
-  const ids = new Set(uses.map((u) => u.screenId));
-  const items = (await screenBodies(projectId)).filter((x) => ids.has(x.screen.id));
-  const routes = (await db.select({ route: schema.screens.route }).from(schema.screens).where(eq(schema.screens.projectId, projectId))).map((r) => r.route);
+export async function reflowComponent(comp: Row, opts: { jobId?: string | null; rename?: { from: string; to: string }; oldName?: string } = {}): Promise<{ applied: Applied[]; skipped: Skipped[] }> {
+  const projectId = comp.projectId;
+  const shared = await sharedComponentsOf(comp.surfaceId);
+  const ids = new Set((await componentUsers(comp, opts.oldName ?? comp.name)).map((u) => u.id));
+  const items = (await screenBodies(projectId, comp.surfaceId)).filter((x) => ids.has(x.screen.id));
+  const routes = (await db.select({ route: schema.screens.route }).from(schema.screens).where(eq(schema.screens.surfaceId, comp.surfaceId))).map((r) => r.route);
   const applied: Applied[] = []; const skipped: Skipped[] = [];
   for (const item of items) {
     const { html: body } = expandComponents(item.body, shared, item.screen.route, { rename: opts.rename });
@@ -174,15 +191,22 @@ async function dtoOf(project: ProjectRow, id: string): Promise<ComponentDto> {
   return (await componentDtos(project, [row]))[0];
 }
 
-// API-EDIT-004：建组件——直接给 HTML，或从屏里提取（同时把其他屏里对应的元素换成它）
-export async function createComponent(ownerId: string, projectId: string, input: { name: string; html: string } | { name: string; fromScreenId: string; qid: string; applyToScreens?: boolean }): Promise<ComponentResult> {
+// API-EDIT-004：建组件——直接给 HTML（落在 surfaceId 那一端，缺省第一端），或从屏里提取（落在来源屏那一端，同时把这一端其他屏里对应的元素换成它）
+export async function createComponent(ownerId: string, projectId: string, input: { name: string; html: string; surfaceId?: string } | { name: string; fromScreenId: string; qid: string; applyToScreens?: boolean }): Promise<ComponentResult> {
   const project = await ownedProject(ownerId, projectId);
-  const existing = await componentRows(project.id);
-  if (existing.length >= MAX_COMPONENTS_PER_PROJECT) throw problems.validation([{ path: 'name', message: L(`每个项目最多 ${MAX_COMPONENTS_PER_PROJECT} 个共享组件`, `A project can have at most ${MAX_COMPONENTS_PER_PROJECT} shared components`) }]);
+  if ((await projectComponentRows(project.id)).length >= MAX_COMPONENTS_PER_PROJECT) throw problems.validation([{ path: 'name', message: L(`每个项目最多 ${MAX_COMPONENTS_PER_PROJECT} 个共享组件`, `A project can have at most ${MAX_COMPONENTS_PER_PROJECT} shared components`) }]);
+  let surfaceId: string;
+  if ('html' in input) surfaceId = (await surfaceFor(project.id, input.surfaceId)).id;
+  else {
+    const [source] = await db.select({ surfaceId: schema.screens.surfaceId }).from(schema.screens).where(and(eq(schema.screens.id, input.fromScreenId), eq(schema.screens.projectId, project.id)));
+    if (!source?.surfaceId) throw problems.elementNotFound();
+    surfaceId = source.surfaceId;
+  }
+  const existing = await componentRows(surfaceId);
   const pos = componentSlot(existing.length);
   const insert = async (values: { name: string; html: string; activeClass: string | null; inactiveClass: string | null }): Promise<Row> => {
     try {
-      const [row] = await db.insert(schema.components).values({ projectId: project.id, ...values, summary: componentSummary(values.html), ...pos }).returning();
+      const [row] = await db.insert(schema.components).values({ projectId: project.id, surfaceId, ...values, summary: componentSummary(values.html), ...pos }).returning();
       return row;
     } catch (e) { if (isUniqueViolation(e)) throw problems.componentNameTaken(); throw e; }
   };
@@ -194,8 +218,8 @@ export async function createComponent(ownerId: string, projectId: string, input:
     await notifyCanvas(project.id, { reason: 'components' });
     return { component: await dtoOf(project, row.id), applied: [], skipped: [] };
   }
-  // 提取：先看来源屏能不能动，再落组件行，再换屏
-  const items = await screenBodies(project.id);
+  // 提取：先看来源屏能不能动，再落组件行，再换这一端的屏
+  const items = await screenBodies(project.id, surfaceId);
   const source = items.find((x) => x.screen.id === input.fromScreenId);
   if (!source) throw problems.elementNotFound();
   if (await hasActiveJob(db, project.id, source.screen.id)) throw problems.screenBusy();
@@ -289,7 +313,7 @@ export async function updateComponent(ownerId: string, componentId: string, patc
     updated = rows[0];
   } catch (e) { if (isUniqueViolation(e)) throw problems.componentNameTaken(); throw e; }
   const rename = patch.name !== undefined && patch.name !== component.name ? { from: component.name, to: patch.name } : undefined;
-  const { applied, skipped } = await reflowComponent(project.id, updated, { rename, oldName: component.name, jobId: opts.jobId ?? null });
+  const { applied, skipped } = await reflowComponent(updated, { rename, oldName: component.name, jobId: opts.jobId ?? null });
   // 收口回执按它写「已更新组件「X」」；没记上就是会话没写组件
   if (opts.jobId) await db.update(schema.generationJobs).set({ output: sql`coalesce(${schema.generationJobs.output}, '{}'::jsonb) || ${JSON.stringify({ componentId: updated.id, component: updated.name })}::jsonb` }).where(eq(schema.generationJobs.id, opts.jobId));
   await notifyApplied(project.id, applied);
@@ -311,8 +335,9 @@ async function assertComponentJob(projectId: string, componentId: string, jobId:
 // 删组件不动屏：已展开的 HTML 留在屏里，只是不再跟着变（展开时不认识的名字原样保留）
 export async function deleteComponent(ownerId: string, componentId: string): Promise<void> {
   const { component } = await ownedComponent(ownerId, componentId);
+  const users = (await componentUsers(component, component.name)).map((u) => u.id);
   await db.delete(schema.components).where(eq(schema.components.id, component.id));
-  await db.delete(schema.componentUses).where(and(eq(schema.componentUses.projectId, component.projectId), eq(schema.componentUses.name, component.name)));
+  if (users.length) await db.delete(schema.componentUses).where(and(eq(schema.componentUses.name, component.name), inArray(schema.componentUses.screenId, users)));
   await notifyCanvas(component.projectId, { reason: 'components' });
 }
 

@@ -32,7 +32,7 @@ export default defineMessages('panels-inspect', {
     editElement: '修改元素',
     make: {
       title: '记为共享组件',
-      hint: '存成项目级组件后，别的屏引用它、改一次全部同步。适合导航栏、页头这类每屏都一样的块。',
+      hint: '存成这一端的组件后，这一端别的屏引用它、改一次全部同步。适合导航栏、页头这类每屏都一样的块。',
       open: '记为共享组件…',
       name: '组件名',
       namePlaceholder: '例如 TabBar',
@@ -178,7 +178,7 @@ export default defineMessages('panels-inspect', {
     editElement: 'Edit element',
     make: {
       title: 'Save as shared component',
-      hint: 'Save it as a project-level component so other screens can use it and one edit syncs to all of them. Good for blocks that are the same on every screen, like nav bars and headers.',
+      hint: 'Save it as a component of this surface so its other screens can use it and one edit syncs to all of them. Good for blocks that are the same on every screen, like nav bars and headers.',
       open: 'Save as shared component…',
       name: 'Component name',
       namePlaceholder: 'e.g. TabBar',

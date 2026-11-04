@@ -337,6 +337,23 @@
 | RUN-347 | 2026-10-31 | 修复前构建（未提交工作树，`collapse` 未改；`TC-CORE-192` 已写） | AI(Claude Code) | 局部(TC-CORE-192) | 通过 0/1 · 失败 1 |
 | RUN-348 | 2026-10-31 | 未提交工作树（`TC-CORE-105` 偶发失败的修复：收起时地址里还没有 `d` 也换一次地址） | AI(Claude Code) | 复测(RUN-347:TC-CORE-192) | 通过 1/1 |
 | RUN-349 | 2026-10-31 | 同 RUN-348 | AI(Claude Code) | 局部(整套 SKETCH) + 冒烟级 | 通过 49/51 · 跳过 2 |
+| RUN-350 | 2026-11-02 | 未提交工作树（设计文档 v1.57：`TC-EDIT-045` 刚写好；同一工作树里有并行会话未完成的 v1.58 改动） | AI(Claude Code) | 全量(15 个套件 + install) | 通过 264/275 · 失败 2 · 跳过 6 · 待人工 2 · 预期失败 1 |
+| RUN-351 | 2026-11-02 | 未提交工作树（设计文档 v1.58：多选里有组件卡时也出排列条，屏与组件卡一起排；同一工作树里有并行会话未完成的 v1.57） | AI(Claude Code) | 局部(TC-CORE-193、TC-CORE-034、TC-CORE-030、TC-CORE-049、TC-CORE-058、TC-EDIT-034) + 冒烟级 | 通过 23/26 · 跳过 3 |
+| RUN-352 | 2026-11-02 | 同 RUN-350 | AI(Claude Code) | 复测(RUN-350:TC-CORE-088、TC-PROTO-014) + 整套 PROTO | 通过 15/17 · 跳过 2 |
+| RUN-353 | 2026-11-03 | 改动前构建（未提交工作树，设计文档 v1.59 已写、`.fv-stage` 未改；`TC-CORE-194` 已写） | AI(Claude Code) | 局部(TC-CORE-194) | 通过 0/1 · 失败 1 |
+| RUN-354 | 2026-11-03 | 未提交工作树（设计文档 v1.59：全屏视图里输入框浮在设备上，设备台铺到底边） | AI(Claude Code) | 局部(整套 SURFACES) + 冒烟级 | 通过 26/29 · 失败 1 · 跳过 2 |
+| RUN-355 | 2026-11-03 | 同 RUN-354（脚本：`TC-CORE-172` 第 5 步先按 `⌘/` 收起输入框再点底栏） | AI(Claude Code) | 复测(RUN-354:TC-CORE-172) + 局部(TC-AGENT-011) | 通过 2/2 |
+| RUN-356 | 2026-11-03 | 改动前构建（未提交工作树，设计文档 v1.60 已写、全屏视图未改；`TC-CORE-195` 已写） | AI(Claude Code) | 局部(TC-CORE-195、TC-CORE-194) | 通过 1/2 · 失败 1 |
+| RUN-357 | 2026-11-03 | 未提交工作树（设计文档 v1.60：全屏视图的布局对齐草稿本，工具条进顶部那一行，两栏浮在设备台上） | AI(Claude Code) | 局部(TC-CORE-195、TC-CORE-194) | 通过 2/2 |
+| RUN-358 | 2026-11-03 | 同 RUN-357 | AI(Claude Code) | 局部(整套 SURFACES、整套 SKETCH、TC-AGENT-011) + 冒烟级 | 通过 71/74 · 失败 1 · 跳过 2 |
+| RUN-359 | 2026-11-03 | 同 RUN-357（脚本：`TC-CORE-173` 第 6 步视口改成 1280×800） | AI(Claude Code) | 复测(RUN-358:TC-CORE-173) | 通过 1/1 |
+| RUN-360 | 2026-11-03 | 改动前构建（未提交工作树，设计文档 v1.61 已写、全屏视图未改；`TC-CORE-196` 已写） | AI(Claude Code) | 局部(TC-CORE-196) | 通过 0/1 · 失败 1 |
+| RUN-361 | 2026-11-03 | 未提交工作树（设计文档 v1.61：全屏视图里两栏的标题行各有一枚收起钮） | AI(Claude Code) | 局部(TC-CORE-196、TC-CORE-195、TC-CORE-194、TC-CORE-173) | 通过 4/4 |
+| RUN-362 | 2026-11-03 | 同 RUN-361 | AI(Claude Code) | 局部(整套 SURFACES) + 冒烟级 | 通过 29/31 · 跳过 2 |
+| RUN-363 | 2026-11-03 | 未提交工作树（设计文档 v1.62：DESIGN.md 的全局块不占 20 KB，加全局脚本与只给一端的块，提示词里只带摘要；同一工作树里有 v1.61） | AI(Claude Code) | 局部(TC-EDIT-045、TC-EDIT-046) | 通过 2/2 |
+| RUN-364 | 2026-11-03 | 同 RUN-363 | AI(Claude Code) | 全量(15 个套件 + install) | 通过 270/279 · 跳过 6 · 待人工 2 · 预期失败 1 |
+| RUN-365 | 2026-11-03 | 改动前构建（未提交工作树，设计文档 v1.63 已写、样式未改；`TC-CORE-197` 已写） | AI(Claude Code) | 局部(TC-CORE-197、TC-CORE-194) | 通过 1/2 · 失败 1 |
+| RUN-366 | 2026-11-03 | 未提交工作树（设计文档 v1.63：全屏视图里屏和输入框叠在一起时屏在上面，输入框在用时提到屏上面） | AI(Claude Code) | 局部(TC-CORE-197、TC-CORE-194) | 通过 2/2 |
 
 ## 明细（仅登非「通过」项）
 
@@ -1045,6 +1062,43 @@
 | RUN-347 | TC-CORE-192 | 失败 | 修复前：连跑 3 次，第 1 步按 `Esc` 后 1.5 s 里看板都是 `generating`、地址带着新草稿的 `d`（如「收起后看板又摆上了新草稿：generating｜f398066e-…」；证据：终端输出，未留文件） | 源自缺陷，修复后 RUN-348 连跑 3 次通过 |
 | RUN-349 | TC-CORE-005 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
 | RUN-349 | TC-CORE-012 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-350 | TC-CORE-005 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-350 | TC-CORE-006 | 跳过 | 需 `LLM_STUB=503` 重启 worker，由 `core-stub.ts` 单独执行 | 基线 |
+| RUN-350 | TC-CORE-012 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-350 | TC-CORE-020 | 待人工 | 对标 Stitch 盲评，AI 按纪律跳过 | 待人工 |
+| RUN-350 | TC-CORE-023 | 预期失败 | §7 登记项：⌥D 未打开设计系统面板 | §7 跟进 |
+| RUN-350 | TC-CORE-088 | 失败 | 开头 7 s 就停，报 `fetch failed`，没有更多信息（证据：`.e2e/main/run-350.log`，本机） | 偶发，原因未查明；RUN-352 单跑通过 |
+| RUN-350 | TC-PROTO-004 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-350 | TC-PROTO-009 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-350 | TC-PROTO-014 | 失败 | 第 2 步「应既有标记色（链去）也有三级文字色（链进来）的像素」：标记色 17、三级文字色 56，阈值各 20，与 §7 登记的 RUN-333 同数（证据：`docs/test-runs/run-350-tc-proto-014-fail.png`，本机） | §7 跟进；RUN-352 整套 PROTO 通过（41 / 41） |
+| RUN-350 | TC-EDIT-003 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-350 | TC-AGENT-010 | 待人工 | 投递到真实 Claude Code 会话要在终端确认接收 | 待人工 |
+| RUN-351 | TC-CORE-005 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-351 | TC-CORE-012 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-351 | TC-CORE-031 | 跳过 | 端口 3410 / 3411 被并行会话的测试栈（lane main，RUN-350）占着，install 脚本写死这两个端口 | 本次只改前端画布，前端构建通过；端口空出来后补跑 |
+| RUN-352 | TC-PROTO-004 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-352 | TC-PROTO-009 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-353 | TC-CORE-194 | 失败 | 改动前：① 设备台底边 707，应在 888；② ③ 收起或停到左边后，设备从 279×603 变成 336×728（证据：`docs/test-runs/run-352-tc-core-194-fail.png`，终端轮次标签是 352） | 改动前构建，预期不过；按 v1.59 改 `.fv-stage` |
+| RUN-354 | TC-CORE-172 | 失败 | 第 5 步「点首页后地址与左栏高亮应换」：底栏在设备下沿，被浮在上面的输入框压着，鼠标点到输入框（证据：`.e2e/l2/run-354.log`，本机） | 脚本问题：按 v1.59 改成先按 `⌘/` 收起输入框再点，点完展开 |
+| RUN-354 | TC-CORE-005 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-354 | TC-CORE-012 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-356 | TC-CORE-195 | 失败 | 改动前：① 工具条上沿 56，应与顶栏同在 12；②～④ 两栏开着时工具条上没有开合钮，点 `fv-show-dir` 等 30 s 超时（证据：`docs/test-runs/run-356-tc-core-195-fail.png`） | 改动前构建，预期不过；按 v1.60 改全屏视图的布局 |
+| RUN-358 | TC-CORE-173 | 失败 | 第 6 步「桌面应缩小放下」：`data-scale` 是 1，1280×800 在 1416×824 的设备台里 1:1 放得下（证据：`.e2e/l2/run-358.log`，本机） | 脚本问题：v1.60 设备台变大，第 6 步改成视口 1280×800 再看；RUN-359 复测通过 |
+| RUN-358 | TC-CORE-005 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-358 | TC-CORE-012 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-360 | TC-CORE-196 | 失败 | 改动前：点 `fv-dir-hide`、`fv-states-hide` 与窄窗口抽屉里的 `fv-states-hide` 各等 30 s 超时，两栏标题行没有收起钮（证据：`docs/test-runs/run-360-tc-core-196-fail.png`） | 改动前构建，预期不过；按 v1.61 加收起钮 |
+| RUN-362 | TC-CORE-005 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-362 | TC-CORE-012 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-364 | TC-CORE-005 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-364 | TC-CORE-006 | 跳过 | 需 `LLM_STUB=503` 重启 worker，由 `core-stub.ts` 单独执行 | 基线 |
+| RUN-364 | TC-CORE-012 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-364 | TC-CORE-020 | 待人工 | 对标 Stitch 盲评，AI 按纪律跳过 | 待人工 |
+| RUN-364 | TC-CORE-023 | 预期失败 | §7 登记项：⌥D 未打开设计系统面板，与 RUN-350 同一处 | §7 跟进 |
+| RUN-364 | TC-PROTO-004 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-364 | TC-PROTO-009 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-364 | TC-EDIT-003 | 跳过 | `LIVE_LLM=0`，需真实模型 | 基线 |
+| RUN-364 | TC-AGENT-010 | 待人工 | 投递到真实 Claude Code 会话要在终端确认接收 | 待人工 |
+| RUN-365 | TC-CORE-197 | 失败 | 改动前：①③ 焦点不在输入框里时重叠点点到的是输入框；第 5 步脚本在拖动中仍要求输入框左边露在设备外（证据：`docs/test-runs/run-365-tc-core-197-fail.png`） | 改动前构建，预期不过；按 v1.63 改层级，第 5 步的脚本问题已改 |
 
 
 RUN-267 证据：地基变更（界面视觉换成苹果风方向 E，跨全部界面）的全量轮。构建前端后跑 `scripts/e2e-all.sh` 前九套（CORE、LOAD、CANVAS、PROTO、EDIT、COMPONENTS、AGENT、MCP、CHAT）；单测轮 144/144，构建产物 `check-tokens --lint` 通过。SKETCH 与 install 两套没跑：本轮中途 `tests/e2e/sketch.ts` 已按 v1.14 写回前端改写，与被测构建对不上，SKETCH 开跑即停，改在 RUN-268 随新构建再跑全量。`TC-CORE-008` 在毛玻璃开着时 100 屏 2 倍屏 60 fps、每帧 GPU 主线程 1.4 ms（门槛 4 ms）。完整日志 `.e2e/main/run-267.log`（本机，不进仓库）。
@@ -1213,3 +1267,37 @@ RUN-347 证据：§7 `TC-CORE-105` 那一条的修复前一轮。原因不是 §
 RUN-348 证据：改动只有 `apps/web/src/pages/Sketch.tsx` 的 `collapse`：地址里还没有 `d`、有等着的新草稿时也换一次地址（replace），盖掉还没落地的那次认领；地址里有 `d` 时照旧 push。web 类型检查与 lint、tests 类型检查通过，前端重新构建；同一 l2 栈 `ONLY=TC-CORE-192` 连跑 3 次都通过，每次 8～9 s。
 
 RUN-349 证据：局部轮。改到 `REQ-CORE-040` 的页面逻辑，按 §5 跑整套 SKETCH，加冒烟级；开跑前单测 260/260。同一构建，l2 一条隔离栈串行跑（14:20～14:28），停栈后跑 install。SKETCH 43 条全过，含 `TC-CORE-105`（20 s）与 `TC-CORE-192`；`TC-CORE-105` 是偶发失败，这一次通过不算证据，修好的依据是 `TC-CORE-192` 修复前后 3 / 3 失败、3 / 3 通过。冒烟级通过，`TC-CORE-005`、`TC-CORE-012` 要真实模型、跳过；install 包 1029 KB，冷启动 3550 ms、二次 1009 ms。§7 删去 `TC-CORE-105` 一条。日志 `.e2e/l2/run-349.log`（本机）。
+
+RUN-350 证据：v1.57 的全量轮。开跑前 `pnpm typecheck`、web lint 通过，单测 261/261（含 `tests/unit/core/tokens.test.ts` 的「全局样式（v1.57）」），前端重新构建。lane main 一条隔离栈（`LLM_DRIVER=stub`）串行跑 `RUN=350 scripts/e2e-all.sh main`（14:33～15:23，约 49 min），无头 Edge 同一时刻 1 个。`TC-EDIT-045` 第 2～9 步全过（之前单跑 7 s）：`PUT` 带两块 `css global` 后 `tokens.globalCss` 是两条规则按顺序拼接、第二条写成 `<\/style>`；`Swatch` 的预览页 `<head>` 里一个 `<style data-quilt-global>`，`rect` 的计算 `fill` 是 `rgb(18, 52, 86)`；`get_design_contract` 的 `tokens` 没有 `globalCss`、`designMd` 有这一块；回刷前的修订不含 `data-quilt-global`，回刷后的新修订含它；`create_screen` 的新屏第一版含它；面板里改块外一句不弹 `ds-apply-ask`、把 `#123456` 改成 `#654321` 弹；导出件里 `<style data-quilt-global>` 在 `<style data-quilt="tailwind">` 之前、值是 `#654321`。其余：CORE 66 过 1 失败 1 预期失败 3 跳过 1 待人工；LOAD 12、CANVAS 41、COMPONENTS 1、MCP 4、CHAT 1、SKETCH 43、I18N 8、SETTINGS 4、RECORD 6、COLLAB 6、SURFACES 20 全过；PROTO 13 过 1 失败 2 跳过；EDIT 31 过 1 跳过；AGENT 7 过 1 待人工；install 通过，包 1030 KB，冷启动 3043 ms、二次 1011 ms。两条失败见明细，单跑与整套复测都通过，登 RUN-352。同一时间并行会话在 l2 上跑 RUN-351，没有占用 lane main。日志 `.e2e/main/run-350.log`（本机）。
+
+RUN-351 证据：v1.58 的局部轮。改到 `REQ-CORE-018`，按 §5 跑它对应的 `TC-CORE-034`、`TC-CORE-049`、`TC-EDIT-034` 与新用例 `TC-CORE-193`，再加用到排列条让位的 `TC-CORE-030`、组件卡选中与拖动的 `TC-CORE-058`，加冒烟级。开跑前单测 262/262（`tests/unit/web/arrange.test.ts` 新增屏与组件卡混排一条），web 与 tests 类型检查、web lint 通过，前端重新构建。lane main 归并行会话（RUN-350），用 l2 一条隔离栈串行跑（14:47～14:50）；此前在同一栈上单跑过一次 `TC-CORE-193`，通过，终端里的轮次标签写的是 350（与并行会话撞号），不另登记。`TC-CORE-193` 通过：`⌘A` 选中一屏与两张组件卡，排列条写「3 项」、10 个按钮，上对齐后三张卡 `y` 都是 −200；只选两张组件卡时写「2 个组件」，等距提示「至少选 3 个组件」；下对齐按量到的高 64 / 56 让下边齐平，`⌘Z` 还原。`TC-CORE-034` 只选屏时仍写「3 屏」「2 屏」「至少选 3 屏」，`TC-EDIT-034` 的提示仍是「已对齐 2 屏」。`TC-CORE-031` 没跑：install 脚本写死端口 3410 / 3411，此时被并行会话的测试栈占着，脚本见端口通就当自己的实例起来了，会把项目建进别人的测试库。日志 `.e2e/l2/run-351.log`、无头截图 `.e2e/l2/shot-193-*.png`（本机）。
+
+RUN-352 证据：RUN-350 两条失败的复测，同一构建，lane main 重启后串行跑。`TC-CORE-088` 单跑通过（终态只有 `cancelled`，回执「已取消」）；整套 PROTO 14 过、2 条要真实模型跳过，`TC-PROTO-014` 通过（/s1 画 4 条、链去 41、链进来 41 像素）。`TC-PROTO-014` 带 `ONLY=` 单跑会在开头等卡片超时，它依赖前面用例种的项目，复测只能跑整套。日志终端输出，截图 `docs/test-runs/run-352-*`（本机）。
+
+RUN-353 证据：v1.59 改动前一轮，确认新用例在旧版上不过，并量出旧版的大小。前端产物是 v1.58 那次构建，`.fv-stage` 的底边还读 `--chrome-bottom`；l2 隔离栈。终端里的轮次标签写的是 352，与并行会话已登记的 RUN-352 撞号，改登为 353。1440×900、输入框停在底边时，设备台底边 707、输入框上沿 723，手机屏 279×603（0.71 倍）；收起输入框或停到左边后，设备变成 336×728（0.86 倍），横坐标从 561 挪到 532。第 3 步里工具条与左边可用段那两项检查是之后补的，这一轮没有。
+
+RUN-354 证据：v1.59 的局部轮。改到 `REQ-CORE-050` 的全屏视图，按 §5 跑整套 SURFACES，加冒烟级；同轮该跑的 `TC-AGENT-011` 在 `tests/e2e/mcp.ts` 里，脚本错写进了 `agent.ts` 的 `ONLY`，没有匹配到、没跑，补在 RUN-355。改动只在 `apps/web/src/styles.css`：设备台左右读 `--fv-*`、底边留 12 px，不再读 `--chrome-*`；设备台工具条左右同读 `--fv-*`；输入框停在左右边时的可用段从工具条下面起。开跑前单测 262/262，web 与 tests 类型检查、web lint 通过；前端重新构建后 `check-tokens --lint` 只报目标标签条渐隐遮罩那一条登记过的例外。l2 一条隔离栈串行跑（01:34～01:38），停栈后 3410 / 3411 空着，跑了 install。SURFACES 21 条过 20：`TC-CORE-194` 通过，1440×900 手机屏 362×784（0.93 倍，改动前 RUN-353 是 279×603）；`TC-CORE-173` 桌面端照样缩放不裁切，`TC-CORE-187` 抽屉照样停在输入框上方。`TC-CORE-172` 第 5 步点设备底栏的「首页」，点到的是浮在上面的输入框：这是 v1.59 的预期效果，脚本改成先按 `⌘/` 收起再点。冒烟级通过，跳过 2 条要真实模型；install 包 1030 KB，冷启动 3024 ms、二次 1013 ms。日志 `.e2e/l2/run-354.log`（本机）。
+
+RUN-355 证据：同一构建，l2 隔离栈。`TC-CORE-172` 9 步全过，第 5 步收起输入框后点到了设备底栏，地址与左栏高亮一起换到首页，再点笔记到详情，展开输入框后第 6～8 步照常发送；走查截图在 `docs/test-runs/run-355-flow-fullview/`（本机）。`TC-AGENT-011` 通过：57 个工具、7 类资源。
+
+RUN-356 证据：v1.60 改动前一轮，确认新用例在旧版上不过。前端产物是 v1.59 的构建（工具条单占顶栏下面一行，设备台左右读 `--fv-*`），l2 隔离栈。`TC-CORE-194` 通过；`TC-CORE-195` 第 1 步工具条上沿 56（应与顶栏同在 12），第 2～4 步两栏开着时工具条上没有开合钮、点不到。按旧版的 CSS 算，开合屏目录设备横移 126 px，开合状态栏横移 146 px。
+
+RUN-357 证据：改动在 `apps/web/src/pages/FullView.tsx`（工具条进顶部那一行，两头的开合钮常驻、图标随开合换，两栏去掉自己的收起钮、开时滑入）、`apps/web/src/pages/Canvas.tsx`（外壳写 `--top-row`）与 `apps/web/src/styles.css`（`--chrome-top` 读 `--top-row`，`.fv-stage` 四周留 12 px、不读 `--fv-*`，去掉 `.fv-toolbar`，加 `slide-in-left`）；工具条落位从 `apps/web/src/sketch/DraftStage.tsx` 抽成 `apps/web/src/lib/topRowBar.ts`，两页共用。web 类型检查与 lint 通过，前端重新构建，l2 隔离栈。两条都过：工具条上沿 12、中线 720；1440×900 手机屏 381×824（0.98 倍，v1.59 是 362×784），中线 720；收起、打开两栏时设备与工具条的框都不变。
+
+RUN-358 证据：v1.60 的局部轮。改到 `REQ-CORE-050` 的全屏视图，按 §5 跑整套 SURFACES，加 `TC-AGENT-011`；工具条落位抽成两页共用，草稿本的草稿工具条（`REQ-CORE-040`）也换了实现，加跑整套 SKETCH；再加冒烟级。开跑前单测 262/262，tests 类型检查通过，`check-tokens --lint` 只报目标标签条渐隐遮罩那一条登记过的例外。同一构建，l2 一条隔离栈串行跑（01:59～02:08），停栈后 3410 / 3411 空着，跑了 install。SURFACES 22 条过 21：`TC-CORE-173` 第 6 步要桌面端缩小，设备台变大后 1440×900 下 1280×800 能 1:1 放下，这是 v1.60 的预期效果，脚本改成视口 1280×800 再看；`TC-CORE-187` 的抽屉照样停在输入框上方；四条走查的截图在 `docs/test-runs/run-358-flow-*/`。SKETCH 43 条全过，草稿工具条的落位不变。冒烟级通过，跳过 2 条要真实模型；install 包 1030 KB，冷启动 3533 ms、二次 1008 ms。日志 `.e2e/l2/run-358.log`（本机）。
+
+RUN-359 证据：同一构建，l2 隔离栈。`TC-CORE-173` 7 步全过，第 6 步在 1280×800 下桌面端缩小放下、不裁切。
+
+RUN-360 证据：v1.61 改动前一轮，确认新用例在旧版上不过。前端产物是 v1.60 的构建（两栏的标题行只有标题，收起只能点工具条两头的开合钮），l2 隔离栈。`TC-CORE-196` 点屏目录标题行的 `fv-dir-hide`、状态栏标题行的 `fv-states-hide`、窄窗口状态抽屉里的 `fv-states-hide`，三次各等 30 s 超时：标题行上没有这枚钮。
+
+RUN-361 证据：改动只在 `apps/web/src/pages/FullView.tsx`：屏目录、状态两栏的标题行右端各加一枚收起钮（`PanelLeftClose` / `PanelRightClose`，悬停说明「收起屏目录」「收起状态栏」），点它先把焦点交给工具条上同一侧的开合钮再收起，焦点不会掉到 `body` 上。前端重新构建，l2 隔离栈（类型检查与 lint 在 RUN-363 开跑前随 v1.62 一起跑过）。四条都过：`TC-CORE-196` 两枚钮各收起一栏，焦点落在 `fv-show-dir` / `fv-show-states`、`aria-expanded` 为 `false`，设备与工具条的框不动（±1）；1000×800 下状态栏是抽屉，点抽屉里的收起钮关上抽屉。`TC-CORE-195`、`TC-CORE-194`、`TC-CORE-173` 照旧：手机屏 381×824，开合两栏设备不动。截图 `docs/test-runs/run-361-*`。
+
+RUN-362 证据：v1.61 的局部轮。改到 `REQ-CORE-050` 的全屏视图，按 §5 跑整套 SURFACES，加冒烟级；同一 REQ 对应的 `TC-AGENT-011` 在 `tests/e2e/mcp.ts` 里，这一轮没跑，改动只在前端、不碰 MCP，留给 RUN-364 全量轮。同一构建，l2 一条隔离栈串行跑，停栈后 3410 / 3411 空着，跑了 install。SURFACES 23 条全过，含 `TC-CORE-196`；四条走查的截图在 `docs/test-runs/run-362-flow-*/`。冒烟级通过，跳过 2 条要真实模型；install 包 1030 KB，冷启动 3027 ms、二次 1014 ms。日志 `.e2e/l2/run-362.log`、`.e2e/l2/run-362-smoke.log`（本机）。
+
+RUN-363 证据：v1.62 的局部轮。改动：`packages/core/src/globals.ts`（新）解析 `css global` / `js global` 块、按端取块、改端名时改写 `surface=`、给提示词出摘要；`prelude.ts`、`export.ts` 加 `<script data-quilt-global>`；`schemas.ts` 的 DESIGN.md 上限改成正文 20000 字、全局块代码另算 200000 字；`contract.ts` 五处提示词换成摘要；`apps/api/src/services/prelude.ts`（新）按屏所在的端拼 prelude，生成、元素直改、MCP 写屏、草稿本、组件卡、导出各处改用它；`surfaces.ts` 改端名时改写 DESIGN.md 并让设计系统版本 +1；组件卡预览接受 `&surface=`，画布带上当前端；迁移 `0024_drop_global_css.sql` 删掉 tokens 里的 `globalCss`。开跑前单测 267/267（新增 `tests/unit/core/globals.test.ts` 7 条），`pnpm typecheck` 与 web lint 通过，前端重新构建；l2 隔离栈的 API 从工作树源码起，迁移 0024 在测试库上执行。`TC-EDIT-045` 通过（8 s）：返回的 `tokens` 里没有 `globalCss`，组件卡、回刷、新屏、导出照旧带全局样式。`TC-EDIT-046` 7 步全过（5 s）：正文 19990 字加 6 万字全局样式能存，正文 20010 字、全局脚本 200001 字各 400，MCP 写超限的返回错误；App 屏只带不分端的两块，Web 屏四块都有，脚本在运行时之后，打开 Web 屏 `data-qg-js` 与 `window.qgWeb` 都是 1；组件卡预览只有带 Web 的 id 时有 Web 的块，带别的项目的端 id 时没有，画布 Web 端的组件卡地址带 `surface=`；改名 `Merchant Web` 后两块的语言标跟着改、版本 +1，回刷后照样有；Web、App 两份导出各带各的。这一轮没有改动前的对照：API 跑的是工作树源码，旧代码已不在工作树里。改动影响每张屏的 prelude、导出与生成提示词，按 §5 升为全量轮，见 RUN-364。
+
+RUN-364 证据：v1.61 与 v1.62 的全量轮。开跑前前端重新构建（两版的改动都在里面），l2 一条隔离栈（`LLM_DRIVER=stub`）串行跑 `RUN=364 scripts/e2e-all.sh l2`（04:03～04:48，约 45 min），无头 Edge 同一时刻 1 个，停栈后 3430 / 3431 / 3410 / 3411 都空着。没有失败。CORE 67 过 3 跳过 1 待人工 1 预期失败；LOAD 12、CANVAS 41、COMPONENTS 1、MCP 4、CHAT 1、SKETCH 43、I18N 8、SETTINGS 4、RECORD 6、COLLAB 6、SURFACES 23 全过；PROTO 14 过 2 跳过，`TC-PROTO-014` 链去、链进来各 41 像素；EDIT 32 过 1 跳过，`TC-EDIT-045`、`TC-EDIT-046` 通过；AGENT 7 过 1 待人工；MCP 里的 `TC-AGENT-011` 通过（57 个工具、7 类资源），补上 RUN-362 没跑的那条；install 包 1036 KB（RUN-362 是 1030 KB），冷启动 3523 ms、二次 1011 ms。`TC-CORE-023` 停在 §7 登记的「⌥D 未打开设计系统面板」，与 RUN-350 同一处。日志 `.e2e/l2/run-364.log`（本机）。
+
+RUN-365 证据：v1.63 改动前一轮，确认新用例在旧版上不过。前端产物是 v1.62 的构建（输入框 `z-20`，屏没有 `z-index`，输入框一直压在屏上面），l2 隔离栈。`TC-CORE-194` 通过（第 1 步已去掉取输入框中心的那一项）。`TC-CORE-197` 第 1、3 步不过：焦点不在输入框里时，重叠点点到的也是输入框；第 2、4、6 步通过，旧版输入框本来就在上面。第 5 步还报了一处脚本问题：拖动中输入框往右挪了 60 px，左边 540 已在设备左边 530 的右边，脚本却仍要求它露在设备外，已改成只在静止时要求。1440×900 下输入框停在底边正中是 480..960，设备是 530..910。
+
+RUN-366 证据：改动只在 `apps/web/src/styles.css`：全屏视图里设备的框 `z-index: 21`，压住输入框的 20；输入框在用时提到 23，即焦点在里面、开着它的菜单、拖动或改宽中（这两种按下时不挪焦点，认 `<html>` 上的标记）；收起后的胶囊也是 23；两栏从 20 改成 22，仍压在屏上面。前端重新构建，l2 隔离栈。两条都过：`TC-CORE-197` 6 步全过，没点输入框时重叠点点到设备、露出点点到输入框，点进输入框、开着停靠菜单、按住把手拖动时都点到输入框，点回屏上又点到设备，胶囊点到胶囊。无头 Edge 1440×900 亮暗两套截了三种情况：没点输入框、点进输入框、停在底边拖到最左，截图 `docs/test-runs/run-366-fv-*.png`（本机）。

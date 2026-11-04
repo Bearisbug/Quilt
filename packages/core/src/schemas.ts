@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { DEVICE_TYPES, PRESENTATIONS, type Presentation } from './device.ts';
 import { TOKEN_COLOR_KEYS } from './tokens.ts';
+import { MAX_DESIGN_MD_CHARS, MAX_GLOBAL_CODE_CHARS, globalBlocksOf, withoutGlobalBlocks } from './globals.ts';
 import { COMPONENT_NAME_RE, MAX_COMPONENT_HTML_BYTES } from './component-meta.ts';
 import { ROUND_PRESETS } from './contract.ts';
 import { localeSchema } from './i18n.ts';
@@ -380,13 +381,20 @@ export type DesignPresetDto = {
 };
 
 export const MAX_CONVENTIONS = 20;
+// DESIGN.md（API-EDIT-002，ADR-005 v1.62）：全局块之外 ≤ 20000 字，全局块的代码合计 ≤ 200000 字
+export const designMdSchema = z.string().superRefine((md, ctx) => {
+  const rest = withoutGlobalBlocks(md).length;
+  if (rest > MAX_DESIGN_MD_CHARS) ctx.addIssue({ code: 'custom', message: `DESIGN.md 除全局块外 ${rest} 字，上限 ${MAX_DESIGN_MD_CHARS} 字` });
+  const code = globalBlocksOf(md).reduce((n, b) => n + b.code.length, 0);
+  if (code > MAX_GLOBAL_CODE_CHARS) ctx.addIssue({ code: 'custom', message: `全局块的代码合计 ${code} 字，上限 ${MAX_GLOBAL_CODE_CHARS} 字` });
+});
 export const updateDesignSystemSchema = z.object({
   seedColor: hexColorSchema.optional(),
   fontFamily: fontFamilySchema.optional(),
   fontSource: z.enum(FONT_SOURCES).optional(),
   fontUrl: fontUrlSchema.nullable().optional(),
   radiusScale: z.enum(['sharp', 'default', 'round']).optional(),
-  designMd: z.string().max(20000).optional(),
+  designMd: designMdSchema.optional(),
   // 约定节整体替换（REQ-EDIT-003）：预览确认后的唯一写入口
   conventions: z.array(z.string().trim().min(1).max(300)).max(MAX_CONVENTIONS).optional(),
   // 品牌色板：给对象即整份替换，给 null 即清空回到纯种子派生（v0.35 `REQ-EDIT-005`）
@@ -405,8 +413,8 @@ export type DesignProposalDto = {
 // ---- 共享组件（REQ-EDIT-006 / API-EDIT-004）----
 export const componentNameSchema = z.string().trim().regex(COMPONENT_NAME_RE, '组件名只能是字母、数字、空格、下划线与连字符，最长 40 字');
 export const createComponentSchema = z.union([
-  // 直接给 HTML（MCP / 新建空组件）
-  z.object({ name: componentNameSchema, html: z.string().min(1).max(MAX_COMPONENT_HTML_BYTES) }),
+  // 直接给 HTML（MCP / 新建空组件）：落在 surfaceId 那一端，缺省第一端（ADR-043）
+  z.object({ name: componentNameSchema, html: z.string().min(1).max(MAX_COMPONENT_HTML_BYTES), surfaceId: z.uuid().optional() }),
   // 从屏里提取（检查器「记为共享组件」）：applyToScreens 缺省 true = 其他屏里对应的元素也换成它
   z.object({ name: componentNameSchema, fromScreenId: z.uuid(), qid: z.string().regex(/^q\d+$/), applyToScreens: z.boolean().optional() }),
 ]);
@@ -420,7 +428,8 @@ export const updateComponentSchema = z.object({
 }).refine((v) => Object.keys(v).length > 0, 'empty patch')
   .refine((v) => (v.html === undefined && v.name === undefined) || v.expectedVersion !== undefined, { path: ['expectedVersion'], message: '改内容或改名要带 expectedVersion' });
 export type ComponentDto = {
-  id: string; projectId: string; name: string; summary: string; html: string; slots: string[];
+  /** surfaceId：组件属于哪一端（ADR-043），只有这一端的屏展开它 */
+  id: string; projectId: string; surfaceId: string; name: string; summary: string; html: string; slots: string[];
   /** 提取时分出了激活 / 未激活两套类的导航型组件：展开时按屏路由标激活项 */
   nav: boolean;
   x: number; y: number; version: number;

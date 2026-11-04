@@ -1902,7 +1902,7 @@ await step('TC-EDIT-042', async () => {
   return '多选两块出列表、两处选中框、没有直改；× 回单选；Shift+↑ 只移最后点中的那块；一次重生成两块、第 3 项原样；退出聚焦清空；MCP 带 3 个 qids 成功';
 });
 
-// TC-EDIT-045 DESIGN.md 的 css global 块（v1.57）：进组件卡预览、回刷后的屏、MCP 新屏与导出件；设计契约的 tokens 不带它；面板里只有这个块变了也问「回刷所有屏？」
+// TC-EDIT-045 DESIGN.md 的 css global 块（v1.57、v1.62）：进组件卡预览、回刷后的屏、MCP 新屏与导出件；tokens 不带它；面板里只有这个块变了也问「回刷所有屏？」
 await step('TC-EDIT-045', async () => {
   const r = seedJson<{ projectId: string; screens: { id: string }[] }>('seed:project', '--name', 'GlobalCss', '--device', 'mobile', '--screens', '1', '--no-shot');
   const pid = r.projectId; const sid = r.screens[0].id;
@@ -1918,10 +1918,10 @@ await step('TC-EDIT-045', async () => {
     const ds0 = (await detail(pid)).designSystem as Detail['designSystem'] & { designMd: string };
     const block = (body: string) => `\n\n\`\`\`css global\n${body}\n\`\`\`\n`;
     const md1 = `${ds0.designMd}${block('body{--qg-fill:#123456}')}${block('.qg-x{content:"</style>"}')}`;
-    const put = await apiJson<{ designSystem: { tokens: { globalCss?: string } } }>(`/v1/projects/${pid}/design-system`, { method: 'PUT', body: JSON.stringify({ designMd: md1, expectedVersion: ds0.version }) });
-    await S.check(() => expect(put.status === 200, `② PUT 返回 ${put.status}`));
-    const gcss = put.body.designSystem?.tokens?.globalCss;
-    await S.check(() => expect(typeof gcss === 'string' && gcss.includes('body{--qg-fill:#123456}') && gcss.includes('.qg-x{content:"<\\/style>"}') && gcss.indexOf('#123456') < gcss.indexOf('.qg-x') && !gcss.includes('</style'), `② tokens.globalCss 应是两条规则按顺序拼接、第二条写成 <\\/style>：${JSON.stringify(gcss)}`));
+    const put = await apiJson<{ designSystem: { tokens: Record<string, unknown> } }>(`/v1/projects/${pid}/design-system`, { method: 'PUT', body: JSON.stringify({ designMd: md1, expectedVersion: ds0.version }) });
+    await S.check(() => expect(put.status === 200 && !('globalCss' in (put.body.designSystem?.tokens ?? {})), `② PUT 返回 ${put.status}，tokens 不该有 globalCss`));
+    // 两条规则按顺序拼接、第二条写成 <\/style>（v1.62 起不进 tokens，prelude 拼时现取）
+    const gcss = 'body{--qg-fill:#123456}\n.qg-x{content:"<\\/style>"}';
     // 3 组件卡预览：head 里一个 <style data-quilt-global>，rect 计算 fill 是 rgb(18, 52, 86)
     const compUrl = ((await detail(pid)) as unknown as { components: { name: string; previewUrl: string }[] }).components.find((c) => c.name === 'Swatch')!.previewUrl;
     const pv = await browser.newPage({ viewport: { width: 800, height: 600 } });
@@ -1945,7 +1945,7 @@ await step('TC-EDIT-045', async () => {
     await S.check(() => expect(done.status === 'succeeded', `⑤ 回刷作业 ${done.status}`));
     const rev1 = (await detail(pid)).screens[0].currentRevisionId;
     const after = (await revisionHtml(sid, rev1)).html;
-    await S.check(() => expect(rev1 !== rev0 && after.includes(GLOBAL_MARK) && after.includes(gcss ?? '\0'), `⑤ 回刷后的新修订应含与第 2 步一致的全局样式：换版 ${rev1 !== rev0}，含标记 ${after.includes('data-quilt-global')}`));
+    await S.check(() => expect(rev1 !== rev0 && after.includes(`${GLOBAL_MARK}${gcss}</style>`), `⑤ 回刷后的新修订应含与第 2 步一致的全局样式：换版 ${rev1 !== rev0}，含标记 ${after.includes('data-quilt-global')}`));
     // 6 MCP 新屏第一版含它
     const ns = await callTool(mcp, 'quilt.create_screen', { projectId: pid, name: 'Fresh', route: '/fresh', html: '<div class="p-4"><h1>Fresh</h1></div>' });
     expect(!ns.isError, `⑥ 建屏失败：${ns.text.slice(0, 200)}`);
@@ -1987,7 +1987,109 @@ await step('TC-EDIT-045', async () => {
     await apiJson(`/v1/projects/${pid}`, { method: 'DELETE' }).catch(() => {});
   }
   S.done();
-  return 'css global 块进 tokens.globalCss、组件卡预览生效、契约 tokens 不带、回刷与新屏含它、面板只在块变时问回刷、导出件顺序对';
+  return 'css global 块不进 tokens、组件卡预览生效、回刷与新屏含它、面板只在块变时问回刷、导出件顺序对';
+});
+
+// TC-EDIT-046 全局块的上限、脚本与分端（v1.62）：块不占 DESIGN.md 的 20000 字、另有 200000 字；js global 进 <head>；surface= 只给一端；改端名跟着改
+await step('TC-EDIT-046', async () => {
+  const r = seedJson<{ projectId: string; screens: { id: string }[] }>('seed:project', '--name', 'GlobalBlocks', '--device', 'mobile', '--screens', '1', '--no-shot');
+  const pid = r.projectId;
+  const S = softly();
+  const { connectMcp, callTool } = await import('./mcp-client.ts');
+  const mcp = await connectMcp();
+  const block = (head: string, body: string) => `\n\n\`\`\`${head}\n${body}\n\`\`\`\n`;
+  const ds = async () => (await detail(pid)).designSystem as Detail['designSystem'] & { designMd: string };
+  const put = (designMd: string, expectedVersion: number) => apiJson<{ designSystem: { version: number }; detail?: string; errors?: { message: string }[] }>(`/v1/projects/${pid}/design-system`, { method: 'PUT', body: JSON.stringify({ designMd, expectedVersion }) });
+  const headOf = (html: string) => html.slice(0, html.indexOf('</head>'));
+  try {
+    const ds0 = await ds();
+    const prose = (n: number) => `${ds0.designMd}\n${'说明'.repeat(Math.max(0, (n - ds0.designMd.length - 1) / 2))}`;
+    // 1 上限：正文 19990 字加 6 万字全局样式能存；正文超 20000 字、全局块超 200000 字都 400，MCP 同样拒
+    const big = await put(`${prose(19990)}${block('css global', '.qg-pad{}'.repeat(6000))}`, ds0.version);
+    await S.check(() => expect(big.status === 200, `① 正文 19990 字加 6 万字全局样式应能存：${big.status} ${JSON.stringify(big.body).slice(0, 200)}`));
+    const v1 = (await ds()).version;
+    const over = await put(prose(20010), v1);
+    await S.check(() => expect(over.status === 400 && JSON.stringify(over.body).includes('20000'), `① 正文超 20000 字应 400 且写上限：${over.status} ${JSON.stringify(over.body).slice(0, 200)}`));
+    const huge = await put(`${ds0.designMd}${block('js global', 'x'.repeat(200001))}`, v1);
+    await S.check(() => expect(huge.status === 400 && JSON.stringify(huge.body).includes('200000'), `① 全局块超 200000 字应 400 且写上限：${huge.status}`));
+    const viaMcp = await callTool(mcp, 'quilt.update_design_system', { projectId: pid, expectedVersion: v1, designMd: prose(20010) });
+    await S.check(() => expect(viaMcp.isError, '① MCP 写超长的 DESIGN.md 也应被拒'));
+    // 2 加一端 Web，写四块：不分端的样式与脚本、只给 Web 的样式与脚本
+    const web = await apiJson<{ surface: { id: string } }>(`/v1/projects/${pid}/surfaces`, { method: 'POST', body: JSON.stringify({ name: 'Web', deviceType: 'desktop' }) });
+    expect(web.status === 201, `② 加端失败：${web.status}`);
+    const webId = web.body.surface.id;
+    const appId = ((await apiJson<{ surfaces: { id: string; name: string }[] }>(`/v1/projects/${pid}`)).body.surfaces.find((x) => x.name !== 'Web'))!.id;
+    const md2 = `${ds0.designMd}${block('css global', 'body{--qg-all:#111111}')}${block('css global surface=Web', 'body{--qg-web:#00ff00}')}${block('js global', 'document.documentElement.dataset.qgJs = "1";')}${block('js global surface=web', 'window.qgWeb = 1;')}`;
+    const w2 = await put(md2, v1);
+    await S.check(() => expect(w2.status === 200, `② 写四块应 200：${w2.status}`));
+    // 3 两端各建一屏：App 屏只有不分端的两块，Web 屏四块都有；脚本在运行时之后
+    const mk = async (surfaceId: string, name: string, route: string) => {
+      const res = await callTool(mcp, 'quilt.create_screen', { projectId: pid, surfaceId, name, route, html: `<div class="p-4"><h1>${name}</h1></div>` });
+      expect(!res.isError, `③ 建屏失败：${res.text.slice(0, 200)}`);
+      const id = (res.json as { screenId: string }).screenId;
+      const rev = (await apiJson<{ items: { id: string }[] }>(`/v1/screens/${id}/revisions`)).body.items.at(-1)!.id;
+      return { id, head: headOf((await revisionHtml(id, rev)).html) };
+    };
+    const appScreen = await mk(appId, 'AppOnly', '/app-only');
+    const webScreen = await mk(webId, 'WebOnly', '/web-only');
+    await S.check(() => expect(appScreen.head.includes('--qg-all') && !appScreen.head.includes('--qg-web') && appScreen.head.includes('qgJs') && !appScreen.head.includes('qgWeb'), '③ App 屏应只有不分端的样式与脚本'));
+    await S.check(() => expect(webScreen.head.includes('--qg-all') && webScreen.head.includes('--qg-web') && webScreen.head.includes('qgWeb'), '③ Web 屏应四块都有'));
+    await S.check(() => expect(webScreen.head.indexOf('<script data-quilt-global>') > webScreen.head.indexOf('<script data-quilt-runtime>'), '③ 全局脚本应在运行时之后'));
+    // 4 浏览器打开 Web 屏：两段脚本都跑了，只给 Web 的变量生效
+    const screenUrl = (await apiJson<{ screens: { id: string; previewUrl: string | null }[] }>(`/v1/projects/${pid}`)).body.screens.find((x) => x.id === webScreen.id)!.previewUrl!;
+    const pv = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    try {
+      await pv.goto(screenUrl);
+      await pv.locator('h1').waitFor({ timeout: 15000 });
+      const got = await pv.evaluate(() => ({ js: document.documentElement.dataset.qgJs, web: (window as unknown as { qgWeb?: number }).qgWeb, v: getComputedStyle(document.body).getPropertyValue('--qg-web').trim() }));
+      await S.check(() => expect(got.js === '1' && got.web === 1 && got.v === '#00ff00', `④ Web 屏里两段脚本都应跑过、--qg-web 生效：${JSON.stringify(got)}`));
+    } finally { await pv.close(); }
+    // 5 组件卡按组件那一端取全局块（ADR-043）：App 的只有不分端的块，Web 的有 Web 的块；画布 Web 端只有 Web 的那张
+    const dot = async (surfaceId?: string) => {
+      const r = await callTool(mcp, 'quilt.create_component', { projectId: pid, name: 'Dot', html: '<span class="block w-4 h-4 rounded-full bg-primary"></span>', ...(surfaceId ? { surfaceId } : {}) });
+      expect(!r.isError, `⑤ 建组件失败：${r.text.slice(0, 200)}`);
+      return (r.json as { component: { id: string; previewUrl: string } }).component;
+    };
+    const [appDot, webDot] = [await dot(), await dot(webId)];
+    const compHead = async (url: string) => headOf(await (await fetch(url)).text());
+    const [onApp, onWeb] = [await compHead(appDot.previewUrl), await compHead(webDot.previewUrl)];
+    await S.check(() => expect(onApp.includes('--qg-all') && !onApp.includes('--qg-web') && onWeb.includes('--qg-web') && onWeb.includes('qgWeb'), `⑤ 组件卡：App 的有 Web 块 ${onApp.includes('--qg-web')}，Web 的有 Web 块 ${onWeb.includes('--qg-web')}`));
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto(`${WEB}/p/${pid}?surface=${webId}`);
+    const card = page.locator('[data-testid="component-card"] iframe');
+    await card.first().waitFor({ state: 'attached', timeout: 15000 });
+    const srcs = await card.evaluateAll((els) => els.map((e) => e.getAttribute('src') ?? ''));
+    await S.check(() => expect(srcs.length === 1 && srcs[0].includes(`/${webDot.id}?`), `⑤ Web 端画布上应只有 Web 的 Dot：${JSON.stringify(srcs)}`));
+    // 6 改端名：DESIGN.md 里的 surface= 跟着改，设计系统版本 +1；回刷后 Web 屏仍有 Web 的块
+    const before = await ds();
+    const sv = (await apiJson<{ surfaces: { id: string; version: number }[] }>(`/v1/projects/${pid}`)).body.surfaces.find((x) => x.id === webId)!.version;
+    const ren = await apiJson(`/v1/surfaces/${webId}`, { method: 'PATCH', body: JSON.stringify({ name: 'Merchant Web', expectedVersion: sv }) });
+    const after = await ds();
+    await S.check(() => expect(ren.status === 200 && after.version === before.version + 1 && after.designMd.includes('```css global surface="Merchant Web"') && after.designMd.includes('```js global surface="Merchant Web"') && !/surface=web\b/i.test(after.designMd), `⑥ 改名后 DESIGN.md 的 surface= 应换成新名、版本 +1：${ren.status}，版本 ${before.version}→${after.version}`));
+    const job = await apiJson<{ job: { id: string } }>(`/v1/projects/${pid}/jobs`, { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ kind: 'apply_design_system', input: { screenIds: 'all' } }) });
+    const done = await waitJob(job.body.job.id, 120);
+    const webRev = (await apiJson<{ screens: { id: string; currentRevisionId: string }[] }>(`/v1/projects/${pid}`)).body.screens.find((x) => x.id === webScreen.id)!.currentRevisionId;
+    const webHead = headOf((await revisionHtml(webScreen.id, webRev)).html);
+    await S.check(() => expect(done.status === 'succeeded' && webHead.includes('--qg-web'), `⑥ 回刷后 Web 屏应仍有 Web 的块：${done.status}，${webHead.includes('--qg-web')}`));
+    // 7 导出：Web 端的原型带 Web 的块、脚本在 lucide 之后；App 端的不带
+    const exportOf = async (surfaceId: string) => {
+      const ex = await callTool(mcp, 'quilt.export_prototype', { projectId: pid, surfaceId });
+      expect(!ex.isError, `⑦ 导出失败：${ex.text.slice(0, 200)}`);
+      const id = (ex.json as { id: string }).id;
+      await waitJob(id, 120);
+      const dl = await callTool(mcp, 'quilt.get_export', { jobId: id });
+      return headOf(await (await fetch((dl.json as { url: string }).url)).text());
+    };
+    const exWeb = await exportOf(webId); const exApp = await exportOf(appId);
+    const lucideEnd = exWeb.indexOf('<script data-quilt-global>');
+    await S.check(() => expect(exWeb.includes('--qg-web') && exWeb.includes('qgWeb') && lucideEnd > exWeb.indexOf('<style data-quilt="tailwind">') && !exApp.includes('--qg-web') && exApp.includes('--qg-all'), `⑦ 导出：Web ${exWeb.includes('--qg-web')}，App ${exApp.includes('--qg-web')}`));
+  } catch (e) { S.fail(e); }
+  finally {
+    await mcp.close();
+    await apiJson(`/v1/projects/${pid}`, { method: 'DELETE' }).catch(() => {});
+  }
+  S.done();
+  return '全局块不占 20000 字、超 200000 字 400；js global 跑在运行时之后；surface= 只进那一端的屏、组件卡与导出；改端名跟着改';
 });
 
 await browser.close();

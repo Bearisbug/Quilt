@@ -3,11 +3,12 @@ import { db, schema } from '../db/client.ts';
 import { problems } from '../lib/errors.ts';
 import { notifyCanvas } from '../lib/events.ts';
 import { storage } from '../lib/storage.ts';
-import { applyElementOps, extractBody, assembleDocument, buildPrelude, lintScreenBody, tokensFromSeed, globalCssOf, withConventions, RADIUS_SCALES, L, type ElementOp, type Tokens, type RevisionDto, type Palette, type ColorMode, type FontSource } from '@quilt/core';
+import { applyElementOps, extractBody, assembleDocument, lintScreenBody, tokensFromSeed, withConventions, RADIUS_SCALES, L, type ElementOp, type Tokens, type RevisionDto, type Palette, type ColorMode, type FontSource } from '@quilt/core';
 import { ownedScreen, hasActiveJob, createRevision, deriveLinks, revisionDto } from './screens.ts';
 import { ownedProject, designSystemDto } from './projects.ts';
 import { enqueueScreenshot } from './jobs.ts';
 import { assertNotLocked } from './components.ts';
+import { preludeFor } from './prelude.ts';
 
 // API-EDIT-001：元素直改（零 token）：确定性 DOM 变换 → lint → 新修订 → 异步截图
 export async function applyElementEdit(ownerId: string, screenId: string, qid: string, ops: ElementOp[], expectedRevisionId: string): Promise<RevisionDto> {
@@ -18,14 +19,14 @@ export async function applyElementEdit(ownerId: string, screenId: string, qid: s
   const html = (await storage.get(rev.htmlKey)).toString('utf8');
   const before = extractBody(html);
   // 共享组件实例里的元素不能直改（REQ-EDIT-006）：改组件或先「脱离共享」——脱离本身是唯一放行的 op
-  await assertNotLocked(project.id, before, qid, ops);
+  await assertNotLocked(screen.surfaceId, before, qid, ops);
   const body = applyElementOps(before, qid, ops);
   if (body === null) throw problems.elementNotFound();
   const routes = (await db.select({ route: schema.screens.route }).from(schema.screens).where(eq(schema.screens.projectId, project.id))).map((r) => r.route);
   const report = lintScreenBody(body, routes, true);
   // 偏离不阻断（ADR-005 v0.43）：直改的结果照样落修订，违规项记进 lintReport 供画布提示
   const [ds] = await db.select().from(schema.designSystems).where(eq(schema.designSystems.projectId, project.id));
-  const doc = assembleDocument(body, buildPrelude(ds.tokens as Tokens), `${project.name} · ${screen.name}`);
+  const doc = assembleDocument(body, await preludeFor(ds, screen.surfaceId), `${project.name} · ${screen.name}`);
   const created = await db.transaction(async (tx) => {
     if (await hasActiveJob(tx, project.id, screen.id)) throw problems.screenBusy();
     const r = await createRevision(tx, { projectId: project.id, screenId: screen.id, html: doc, sourceKind: 'manual', lintReport: report, expectedRevisionId });
@@ -61,7 +62,7 @@ export async function updateDesignSystem(ownerId: string, projectId: string, pat
   // 暗色色板被这次请求撤掉时回落 light：dark 没了还留在 dark 模式，面板的亮 / 暗段控（挂在 palette.dark 上）也就消失了
   const colorMode: ColorMode = palette?.dark ? (patch.colorMode ?? (ds.colorMode as ColorMode)) : 'light';
   const designMd = patch.conventions ? withConventions(patch.designMd ?? ds.designMd, patch.conventions) : (patch.designMd ?? ds.designMd);
-  const tokens = tokensFromSeed(seedColor, { fontFamily, fontSource, fontUrl, radiusScale, colorMode, palette: palette?.[colorMode], globalCss: globalCssOf(designMd) });
+  const tokens = tokensFromSeed(seedColor, { fontFamily, fontSource, fontUrl, radiusScale, colorMode, palette: palette?.[colorMode] });
   // 条件更新才是锁（v0.77）：上面的比对与这里之间隔着好几次 await，同一版本的并发请求都能过比对
   const [updated] = await db.update(schema.designSystems)
     .set({ seedColor, tokens, palette, colorMode, designMd, version: ds.version + 1, updatedAt: new Date() })

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { fontFamilySchema, fontUrlSchema, globalCssOf, parseConventions, type AssetDto, type ScreenDto, type DesignSystemDto, type Tokens, type ProjectDto } from '@quilt/core/browser';
+import { fontFamilySchema, fontUrlSchema, globalBlocksOf, parseConventions, type AssetDto, type ScreenDto, type DesignSystemDto, type Tokens, type ProjectDto } from '@quilt/core/browser';
 import { api, ApiError } from '@/lib/api';
 import { useToast } from '@/lib/toast';
 import { Button, Input, Panel, Textarea } from '@/ui/ui';
@@ -61,13 +61,13 @@ export function DesignPanel({ ds, project, screens, assets, busyReason, onClose,
       else drafts.set(id, { form: formRef.current, base: baseRef.current, instruction: instructionRef.current });
     };
   }, [ds.projectId]);
-  // 只有这几项会改 tokens，进而改每屏 HTML 的 prelude；designMd 除了 css global 块（v1.57 进 prelude）只进生成 prompt，
+  // 只有这几项会改 tokens，进而改每屏 HTML 的 prelude；designMd 除了全局块（v1.57、v1.62 进 prelude）只进生成 prompt，
   // 回刷它产出的是逐字节相同的新修订。
   // 两边都先规范化（v0.83）：种子色只差大小写、字体名只多空格，保存出去也是同一份，不算改动、也不因它问回刷
   const [n, sv] = [normalized(form), normalized(saved)];
   const tokenDirty = n.seed !== sv.seed || n.font !== sv.font || n.radius !== sv.radius
     || n.fontSource !== sv.fontSource || (n.fontSource === 'url' && n.fontUrl !== sv.fontUrl)
-    || !same(n.palette, sv.palette) || n.colorMode !== sv.colorMode || globalCssOf(n.md) !== globalCssOf(sv.md);
+    || !same(n.palette, sv.palette) || n.colorMode !== sv.colorMode || !same(globalBlocksOf(n.md), globalBlocksOf(sv.md));
   const dirty = tokenDirty || n.md !== sv.md;
   // 放弃改动：「保存」管的那几格回到已保存的值（简介有自己的保存键，不动）。按钮随之消失，焦点交给面板的「关闭」，
   // 不让它掉到 body——那时按 Esc 会被画布接走去取消在跑作业

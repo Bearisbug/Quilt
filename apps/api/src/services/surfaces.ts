@@ -3,7 +3,7 @@ import { db, schema, type Db } from '../db/client.ts';
 import { problems, isUniqueViolation } from '../lib/errors.ts';
 import { notifyCanvas } from '../lib/events.ts';
 import { storage } from '../lib/storage.ts';
-import { assignStateKeys, surfaceStatesSchema, L, MAX_SURFACES, type DeviceType, type SurfaceDto, type SurfaceStates, type SurfaceStatesInput } from '@quilt/core';
+import { assignStateKeys, surfaceStatesSchema, renameGlobalSurface, L, MAX_SURFACES, type DeviceType, type SurfaceDto, type SurfaceStates, type SurfaceStatesInput } from '@quilt/core';
 import { archiveSurface, saveArchive } from './record.ts';
 
 // 端（REQ-CORE-049 / API-CORE-054，ADR-040）：项目下的一端有自己的名字、设备与一组屏；端上的维度与事件（REQ-CORE-051）也记在这一行。
@@ -75,13 +75,27 @@ export async function updateSurface(ownerId: string, surfaceId: string, patch: {
     states = next.data;
   }
   let updated: SurfaceRow | undefined;
+  let designRenamed = false;
   try {
-    [updated] = await db.update(schema.surfaces)
-      .set({ ...(patch.name !== undefined ? { name: patch.name } : {}), ...(states ? { states } : {}), version: sql`${schema.surfaces.version} + 1`, updatedAt: new Date() })
-      .where(and(eq(schema.surfaces.id, surface.id), eq(schema.surfaces.version, patch.expectedVersion))).returning();
+    updated = await db.transaction(async (tx) => {
+      const [row] = await tx.update(schema.surfaces)
+        .set({ ...(patch.name !== undefined ? { name: patch.name } : {}), ...(states ? { states } : {}), version: sql`${schema.surfaces.version} + 1`, updatedAt: new Date() })
+        .where(and(eq(schema.surfaces.id, surface.id), eq(schema.surfaces.version, patch.expectedVersion))).returning();
+      // 改名时 DESIGN.md 里只给这一端的全局块跟着改名（ADR-005 v1.62）：块的内容没变，已烤进修订的 prelude 不用回刷
+      if (row && patch.name !== undefined && patch.name.toLowerCase() !== surface.name.toLowerCase()) {
+        const [ds] = await tx.select().from(schema.designSystems).where(eq(schema.designSystems.projectId, surface.projectId)).for('update');
+        const designMd = ds && renameGlobalSurface(ds.designMd, surface.name, patch.name);
+        if (designMd) {
+          await tx.update(schema.designSystems).set({ designMd, version: ds.version + 1, updatedAt: new Date() }).where(eq(schema.designSystems.id, ds.id));
+          designRenamed = true;
+        }
+      }
+      return row;
+    });
   } catch (e) { if (isUniqueViolation(e)) throw problems.surfaceNameTaken(); throw e; }
   if (!updated) throw problems.versionConflict(L('这一端', 'Surface'));
   await notifyCanvas(surface.projectId, { reason: 'surfaces' });
+  if (designRenamed) await notifyCanvas(surface.projectId, { reason: 'design_system' });
   return updated;
 }
 
@@ -99,7 +113,7 @@ async function surfaceBusy(tx: Tx, projectId: string, surfaceId: string, screenI
   });
 }
 
-// 删端（API-CORE-054）：连这一端的屏、修订与连线一起删（外键级联），对象按屏的前缀清；样板屏在这一端时清空。
+// 删端（API-CORE-054）：连这一端的屏、修订、连线与共享组件一起删（外键级联），对象按屏的前缀清；样板屏在这一端时清空。
 // 同一事务里先锁端行再查在跑的作业；项目只剩这一端时拒绝（INV-CORE-008）
 export async function deleteSurface(ownerId: string, surfaceId: string): Promise<void> {
   const surface = await ownedSurface(ownerId, surfaceId);
